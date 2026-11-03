@@ -9,6 +9,7 @@
   var progress = $('progress'), fill = $('progress-fill'), ptext = $('progress-text'), ppct = $('progress-pct');
   var download = $('download');
 
+  var T = VL_I18N.t, L = VL_I18N.label;
   var worker = null;
   var busy = false;
   var downloadUrl = null;
@@ -30,7 +31,7 @@
     var pct = Math.max(0, Math.min(100, Math.round(value * 100)));
     fill.style.width = pct + '%';
     ppct.textContent = pct + '%';
-    if (label) ptext.textContent = label;
+    if (label) ptext.textContent = L(label);
   }
 
   function resetBuild() {
@@ -48,41 +49,42 @@
     worker.onmessage = onMessage;
     worker.onerror = function (e) {
       busy = false;
-      status(buildStatus, 'err', 'Error:', 'el generador falló (' + (e.message || 'error desconocido') + ').');
+      status(buildStatus, 'err', T('error'), T('err_generator') + ' (' + (e.message || T('unknown_error')) + ').');
       worker = null;
     };
     return worker;
   }
 
-  function sizeMB(n) { return (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+  function sizeMB(n) {
+    var s = (n / 1048576).toFixed(1);
+    return (VL_I18N.lang() === 'es' ? s.replace('.', ',') : s) + ' MB';
+  }
 
   function onMessage(ev) {
     var m = ev.data;
     if (m.type === 'inspect') {
       busy = false;
       if (m.ok) {
-        status(fileStatus, 'ok', '✔ Balatro ' + m.version + ' (' + m.kindLabel + ').',
-          'Versión compatible. Ya puedes generar el VPK.');
+        status(fileStatus, 'ok', '✔ Balatro ' + m.version + ' (' + m.kindLabel + ').', T('compatible'));
         buildBtn.disabled = false;
         stepBuild.setAttribute('aria-disabled', 'false');
       } else {
-        status(fileStatus, 'err', '✘', m.error);
+        status(fileStatus, 'err', '✘', L(m.error));
       }
     } else if (m.type === 'progress') {
       setProgress(m.value, m.label);
     } else if (m.type === 'done') {
       busy = false;
-      setProgress(1, 'Listo');
+      setProgress(1, T('ready'));
       downloadUrl = URL.createObjectURL(m.blob);
       download.href = downloadUrl;
       download.hidden = false;
-      status(buildStatus, 'ok', '✔ VPK generado', '(' + sizeMB(m.blob.size) + '). Descárgalo e instálalo en tu Vita.' +
-        (m.trophies ? ' Incluye los trofeos (necesitan el plugin NoTrpDrm).'
-                    : ' Sin trofeos: no se pudieron descargar sus iconos (el juego funciona igual).'));
+      status(buildStatus, 'ok', T('built'), '(' + sizeMB(m.blob.size) + ')' + T('built_rest') +
+        (m.trophies ? T('with_trophies') : T('without_trophies')));
       buildBtn.disabled = true;  // the worker let go of the game: pick the file again to rebuild
     } else if (m.type === 'error') {
       busy = false;
-      status(m.stage === 'inspect' ? fileStatus : buildStatus, 'err', '✘ Error:', m.message);
+      status(m.stage === 'inspect' ? fileStatus : buildStatus, 'err', '✘ ' + T('error'), L(m.message));
       buildBtn.disabled = m.stage === 'inspect';
     }
   }
@@ -91,7 +93,7 @@
     if (!file || busy) return;
     resetBuild();
     busy = true;
-    status(fileStatus, '', '…', 'Comprobando ' + file.name + ' (' + sizeMB(file.size) + ')…');
+    status(fileStatus, '', '…', T('checking') + ' ' + file.name + ' (' + sizeMB(file.size) + ')…');
     getWorker().postMessage({ cmd: 'inspect', file: file });
   }
 
@@ -117,11 +119,11 @@
     var nums = Object.keys(profiles).filter(function (n) { return profiles[n].profile; }).sort();
     saveFiles = saveFiles.filter(function (s) { return nums.indexOf(s.path.split('/')[1]) >= 0; });
     if (!nums.length) {
-      status(saveStatus, 'err', '✘', 'No encontré ningún profile.jkr en esa carpeta. Elige la carpeta Balatro de tu guardado.');
+      status(saveStatus, 'err', '✘', T('save_none'));
       return;
     }
-    status(saveStatus, 'ok', '✔ Guardado de PC listo:', 'perfil ' + nums.join(', ') +
-      (nums.some(function (n) { return profiles[n].save; }) ? ' (con partida en curso)' : '') + '. Irá dentro del VPK.');
+    status(saveStatus, 'ok', T('save_ok'), T('save_profile') + ' ' + nums.join(', ') +
+      (nums.some(function (n) { return profiles[n].save; }) ? T('save_run') : '') + T('save_in'));
     saveInput.value = '';
   });
   drop.addEventListener('keydown', function (e) {
@@ -148,14 +150,14 @@
     download.hidden = true;
     buildStatus.hidden = true;
     progress.hidden = false;
-    setProgress(0, 'Preparando…');
+    setProgress(0, T('preparing'));
     Promise.all(saveFiles.map(function (s) {
       return s.file.arrayBuffer().then(function (b) { return { path: s.path, data: new Uint8Array(b) }; });
     })).then(function (saves) {
       getWorker().postMessage({ cmd: 'build', saves: saves });
     }, function () {
       busy = false;
-      status(buildStatus, 'err', '✘ Error:', 'no se pudo leer el guardado de PC; elige la carpeta otra vez.');
+      status(buildStatus, 'err', '✘ ' + T('error'), T('save_read_err'));
     });
   });
 })();
