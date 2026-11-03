@@ -52,6 +52,9 @@
         '<li>The Vitalatro bubble appears on the home screen. Have fun!</li>',
       footer: 'Fan project, not affiliated with LocalThunk or Playstack. Balatro belongs to its respective owners. ' +
         'The background is Balatro\'s menu shader.',
+      news_title: 'Latest version:',
+      news_check: 'Your version is in the top right corner of the title screen ("VL" and a date). If it is older, ' +
+        'make the VPK again and install it over the old one: your saves are kept.',
       // scripts
       err_generator: 'the generator failed',
       unknown_error: 'unknown error',
@@ -118,6 +121,9 @@
         '<li>Aparecerá la burbuja de Vitalatro en la pantalla de inicio. ¡A jugar!</li>',
       footer: 'Proyecto de fans sin relación con LocalThunk ni Playstack. Balatro es de sus respectivos dueños. El fondo ' +
         'es el shader del menú de Balatro.',
+      news_title: 'Última versión:',
+      news_check: 'Tu versión aparece arriba a la derecha en la pantalla de título ("VL" y una fecha). Si es anterior, ' +
+        'genera el VPK de nuevo e instálalo encima: tus partidas se conservan.',
       err_generator: 'el generador falló',
       unknown_error: 'error desconocido',
       compatible: 'Versión compatible. Ya puedes generar el VPK.',

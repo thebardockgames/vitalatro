@@ -15,7 +15,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Runtime data built from the user's copy of the game (tools/build_assets.py).
 set(VL_ASSETS "${CMAKE_SOURCE_DIR}/build/assets_${VL_TARGET}" CACHE PATH "assets directory")
 
+# The build date shown next to the version on the title screen (players compare it with the
+# generator page's). A generated file that only changes when the date does: configuring every
+# build (vbuild.sh does) recompiles one file a day.
+string(TIMESTAMP VL_BUILD_DATE "%Y-%m-%d")
+file(WRITE "${CMAKE_BINARY_DIR}/vl_build_date.cpp.new" "extern const char *const vl_build_date = \"${VL_BUILD_DATE}\";\n")
+configure_file("${CMAKE_BINARY_DIR}/vl_build_date.cpp.new" "${CMAKE_BINARY_DIR}/vl_build_date.cpp" COPYONLY)
+
 set(COMMON_SRC
+  ${CMAKE_BINARY_DIR}/vl_build_date.cpp
   src/audio/mixer.cpp
   src/core/stb_impl.cpp
   src/core/value.cpp

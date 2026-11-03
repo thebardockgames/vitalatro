@@ -99,6 +99,34 @@
 
   input.addEventListener('change', function () { choose(input.files[0]); input.value = ''; });
 
+  // "Latest version": the shipped eboot's build date (base/manifest.json) and changelog.json's newest
+  // entry, in the page's language (redrawn when the language changes)
+  var news = null;
+  function showNews() {
+    if (!news || !news.version) return;
+    $('news-version').textContent = 'VL ' + news.version;
+    var list = $('news-list');
+    list.textContent = '';
+    var entry = news.entries && news.entries[0];
+    var items = entry ? (entry[VL_I18N.lang()] || entry.en || []) : [];
+    items.forEach(function (t) {
+      var li = document.createElement('li');
+      li.textContent = t;
+      list.appendChild(li);
+    });
+    $('news').hidden = false;
+  }
+  Promise.all([
+    fetch('base/manifest.json').then(function (r) { return r.json(); }),
+    fetch('changelog.json').then(function (r) { return r.ok ? r.json() : {}; }, function () { return {}; })
+  ]).then(function (r) {
+    news = { version: r[0].version, entries: r[1].entries };
+    showNews();
+  }, function () { /* no news: the page works without it */ });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.addEventListener('click', function () { setTimeout(showNews, 0); });
+  });
+
   // Optional PC save: the files of %APPDATA%/Balatro/<n>/ go into the VPK as import/<n>/ (the game's
   // "Import PC save" button reads them). Picking the Balatro folder brings every profile; picking one
   // profile folder (or its files) counts as that number, else 1.

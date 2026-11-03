@@ -38,9 +38,13 @@ cp "$ROOT/sce_sys/icon0.png" "$OUT/base/sce_sys/icon0.png"
 cp "$ROOT/sce_sys/livearea/contents/bg.png" "$ROOT/sce_sys/livearea/contents/startup.png" "$OUT/base/sce_sys/livearea/contents/"
 cp "$VITA_ASSETS"/shaders/*.gxp "$OUT/base/shaders/"
 
-python3 - "$OUT/base" <<'EOF'
-import hashlib, json, os, sys
+python3 - "$OUT/base" "$VITA_BUILD/vl_build_date.cpp" <<'EOF'
+import hashlib, json, os, re, sys
 base = sys.argv[1]
+# the eboot's build date (shown on the title screen as "VL <date>"; the page shows it as the latest)
+m = re.search(r'"([0-9-]+)"', open(sys.argv[2]).read()) if os.path.exists(sys.argv[2]) else None
+version = m.group(1) if m else ''
+
 files = []
 for root, _, names in os.walk(base):
     for n in names:
@@ -51,7 +55,7 @@ for root, _, names in os.walk(base):
         data = open(p, 'rb').read()
         files.append({'path': rel, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
 files.sort(key=lambda f: f['path'])
-json.dump({'files': files}, open(os.path.join(base, 'manifest.json'), 'w'), indent=1)
+json.dump({'version': version, 'files': files}, open(os.path.join(base, 'manifest.json'), 'w'), indent=1)
 print(f'base: {len(files)} files, {sum(f["size"] for f in files)} bytes')
 EOF
 echo "site ready in $OUT"
