@@ -35,6 +35,33 @@ bool shoulder_free(const char *shoulder) {
 }
 bool as_trigger[2] = {false, false};
 
+// Vitalatro option "rear touchpad" (off by default): a horizontal swipe on the rear touchpad sorts the
+// hand while choosing cards (right: by rank, left: by suit), like the Sort Hand buttons. Short and
+// mostly horizontal only, so resting fingers on the back do nothing.
+struct RearSwipe {
+    bool on = false;
+    float x0 = 0, y0 = 0, x = 0, y = 0;
+    double t0 = 0;
+} rear;
+
+void rear_frame(const platform::Input &in) {
+    if (in.rear_touching) {
+        if (!rear.on) rear = {true, in.rear_x, in.rear_y, in.rear_x, in.rear_y, G.TIMERS.UPTIME};
+        rear.x = in.rear_x;
+        rear.y = in.rear_y;
+        return;
+    }
+    if (!rear.on) return;
+    rear.on = false;
+    const float dx = rear.x - rear.x0, dy = rear.y - rear.y0;
+    if (!G.SETTINGS->get(Value("vl_rear_touch")).truthy() || G.TIMERS.UPTIME - rear.t0 > 0.6 || std::fabs(dx) < 220 ||
+        std::fabs(dy) > 0.5f * std::fabs(dx))
+        return;
+    if (G.STATE != SELECTING_HAND || G.OVERLAY_MENU || !G.hand || G.SETTINGS->get(Value("paused")).truthy()) return;
+    auto it = G.FUNCS.find(dx > 0 ? "sort_hand_value" : "sort_hand_suit");
+    if (it != G.FUNCS.end()) it->second(nullptr);
+}
+
 // LOVE reports stick axes after the controller mapping's deadzone; values are -1..1
 float axis(float v) { return std::fabs(v) < 0.05f ? 0.f : v; }
 }  // namespace
@@ -86,6 +113,7 @@ void input_frame(const platform::Input &in) {
         C.L_cursor_release(&prev.touch_x, &prev.touch_y);
     }
     was_touching = in.touching;
+    rear_frame(in);
     prev = in;
 }
 

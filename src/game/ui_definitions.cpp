@@ -532,7 +532,10 @@ TableRef settings_tab(const Value &tab) {
         bool es = G.LANG && G.LANG->key.compare(0, 2, "es") == 0;
         Value large = Value(create_toggle(vl::T({{"label", es ? "Men\u00fas grandes" : "Large menus"},
                                                  {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_large_menus"}})));
-        return root(A({shadows, smoothing, crt, large}));
+        // the rear touchpad's swipes sort the hand (game/input.cpp), off by default
+        Value rear = Value(create_toggle(vl::T({{"label", es ? "Panel trasero: ordenar mano" : "Rear touchpad: sort hand"},
+                                                {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_rear_touch"}})));
+        return root(A({shadows, smoothing, crt, large, rear}));
     }
     // (the Video tab is never offered: G.F_VIDEO_SETTINGS is off on the Vita)
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}, {"minh", 5}, {"minw", 5}}), A({})).table());

@@ -75,6 +75,7 @@ void init() {
         scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
     sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START);
 }
 
 bool read_file(const char *path, std::string &out) { return read_whole(std::string(kDataRoot) + path, out); }
@@ -204,6 +205,14 @@ void poll_input(Input &in) {
         // front panel reports 1920x1088
         in.touch_x = touch.report[0].x * 0.5f;
         in.touch_y = touch.report[0].y * 0.5f;
+    }
+    // rear panel: 1920 wide, about 890 high (its reports start lower); only gestures use it
+    SceTouchData rear{};
+    sceTouchPeek(SCE_TOUCH_PORT_BACK, &rear, 1);
+    in.rear_touching = rear.reportNum > 0;
+    if (in.rear_touching) {
+        in.rear_x = rear.report[0].x * 0.5f;
+        in.rear_y = rear.report[0].y * (544.0f / 890.0f);
     }
 }
 

@@ -27,6 +27,8 @@ struct Input {
     float lx, ly, rx, ry;   // sticks, -1..1
     bool touching;
     float touch_x, touch_y; // in screen pixels
+    bool rear_touching = false;    // the rear touchpad (Vita), in screen pixels like the front
+    float rear_x = 0, rear_y = 0;
 };
 enum Button : uint32_t {
     BTN_UP = 1u << 0, BTN_DOWN = 1u << 1, BTN_LEFT = 1u << 2, BTN_RIGHT = 1u << 3,
