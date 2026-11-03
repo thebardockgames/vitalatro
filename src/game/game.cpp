@@ -138,6 +138,9 @@ bool in_overlay(Node *v) {
     Node *o = G.OVERLAY_MENU.get();
     for (int i = 0; v && i < 64; i++) {
         if (v == o) return true;
+        // a removed node's parent may already be freed (e.g. the collection alerts' buttons, until
+        // set_alerts drops those alerts on the next update): following it crashed opening a collection
+        if (v->REMOVED) return false;
         Moveable *m = dynamic_cast<Moveable *>(v);
         Card *c = dynamic_cast<Card *>(v);  // a card in an overlay's CardArea (collections, deck view)
         v = v->parent ? v->parent : m && m->role.major ? m->role.major.get() : c ? static_cast<Node *>(c->area) : nullptr;
@@ -329,6 +332,12 @@ void Globals::start_up() {
         for (auto &f : FONTS) ids.push_back(f->id);
         Font::preload_async(ids);
     }
+    // The original reads the files on its load thread, so its G.FILES is still empty when
+    // init_item_prototypes saves the progress below; here they are already loaded, and that save
+    // would replace G.FILES[profile.jkr] with the still empty G.PROFILES entry, which refresh()
+    // then loads (and writes back): every profile stat, deck win and stake was lost at each start.
+    // Load the profile first so that save carries it.
+    load_profile(SETTINGS->get(K("profile")).truthy() ? (int)SETTINGS->get(K("profile")).num() : 1);
     init_item_prototypes();
 
     auto atlas = [&](const char *n) { return &ASSET_ATLAS[n]; };
@@ -1931,9 +1940,11 @@ void Globals::draw() {
             auto *b = dynamic_cast<UIBox *>(v);
             if (b && !b->attention_text && !b->parent && v != OVERLAY_MENU.get() && v != screenwipe.get() && v != OVERLAY_TUTORIAL.get() &&
                 v != debug_tools.get() && v != online_leaderboard.get() && v != achievement_notification.get()) {
-                // the deck peek (L2) grows with large menus, like the description popups
-                if (v == deck_preview.get() && large_menus) draw_popup_large(v, 1.6f);
-                else if (!hidden_by_overlay(v)) {
+                // the deck peek (L2) grows with large menus, like the description popups: drawn
+                // after the card areas and cards below, since enlarged it covers the joker area
+                // (its count text was drawn over it)
+                if (v == deck_preview.get() && large_menus) return;
+                if (!hidden_by_overlay(v)) {
                     // a box partly behind the panel: its hidden elements are not drawn
                     if (G.overlay_zoom.on && !in_overlay(v)) g_ui_hidden = behind_overlay_panel;
                     draw_node(v);
@@ -1948,6 +1959,7 @@ void Globals::draw() {
         I.CARD.each([&](Moveable *v) {
             if (!v->parent && v != CONTROLLER->dragging.target.get() && v != CONTROLLER->focused.target.get() && !hidden_by_overlay(v)) draw_node(v);
         });
+        if (deck_preview && large_menus) draw_popup_large(deck_preview.get(), 1.6f);
         prof(3);
         I.UIBOX.each([&](Node *v) {
             auto *b = dynamic_cast<UIBox *>(v);
@@ -1976,7 +1988,12 @@ void Globals::draw() {
     if (OVERLAY_MENU && vl_bench != 3 && OVERLAY_MENU.get() != CONTROLLER->dragging.target.get()) draw_maybe_zoomed(OVERLAY_MENU.get());
     prof(5);
     if (debug_tools && debug_tools.get() != CONTROLLER->dragging.target.get()) draw_node(debug_tools.get());
-    I.ALERT.each([&](Node *v) { draw_maybe_zoomed(v); });
+    I.ALERT.each([&](Node *v) {
+        // (an alert whose element went with the previous overlay: set_alerts removes it next update)
+        auto *m = dynamic_cast<Moveable *>(v);
+        if (m && m->role.major && m->role.major->REMOVED) return;
+        draw_maybe_zoomed(v);
+    });
     if (CONTROLLER->dragging.target && CONTROLLER->dragging.target != CONTROLLER->focused.target)
         draw_maybe_zoomed(CONTROLLER->dragging.target.get());
     if (Card *fc = dynamic_cast<Card *>(CONTROLLER->focused.target.get())) {
