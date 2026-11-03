@@ -7,6 +7,7 @@
 
 #include "core/time.h"
 #include "dev/devserver.h"
+#include "engine/controller.h"
 #include "engine/font.h"
 #include "game/g.h"
 #include "game/input.h"
@@ -152,7 +153,74 @@ void page_frame(double dt) {
     }
 }
 
+// The log's trail for crash reports (every build): a session header, then a line whenever the
+// screen (state/stage), the overlay or the input type changes, and a heartbeat every minute.
+// The last lines of log.txt (log_prev.txt after a restart) say where the game was when it closed.
+const char *state_name(int s) {
+    static const char *names[] = {"(changing)", "SELECTING_HAND", "HAND_PLAYED", "DRAW_TO_HAND", "GAME_OVER", "SHOP", "PLAY_TAROT",
+                                  "BLIND_SELECT", "ROUND_EVAL", "TAROT_PACK", "PLANET_PACK", "MENU", "TUTORIAL", "SPLASH",
+                                  "SANDBOX", "SPECTRAL_PACK", "DEMO_CTA", "STANDARD_PACK", "BUFFOON_PACK", "NEW_ROUND",
+                                  "ASYNC_WAIT", "ASYNC_OFFLINE"};
+    return s >= 0 && s < (int)(sizeof names / sizeof *names) ? names[s] : "?";
+}
+
+void trail_frame(double dt) {
+    static bool header = false;
+    static int prev_state = -1, prev_stage = -1;
+    static bool prev_overlay = false;
+    static std::string prev_input;
+    static double heartbeat = 0, beat_time = 0;
+    static int beat_frames = 0;
+    const double t = G.TIMERS.UPTIME;
+    if (!header) {
+        header = true;
+        int ram, cdram;
+        platform::free_memory_mb(ram, cdram);
+        platform::log("session: Vitalatro %s | firmware %s | language %s | large menus %s | crt %s | profile %s | free MB ram %d cdram %d",
+                      G.VERSION.c_str(), platform::system_version().c_str(), G.SETTINGS->get(Value("language")).to_string().c_str(),
+                      G.SETTINGS->get(Value("vl_large_menus")).truthy() ? "on" : "off",
+                      G.SETTINGS->get(Value("GRAPHICS")).get(Value("crt")).to_string().c_str(),
+                      G.SETTINGS->get(Value("profile")).to_string().c_str(), ram, cdram);
+    }
+    if (G.STATE != prev_state || G.STAGE != prev_stage) {
+        std::string where;
+        if (G.STAGE == RUN && G.GAME) {
+            Value rr = G.GAME->get(Value("round_resets"));
+            where = " ante " + rr.get(Value("ante")).to_string() + " round " + G.GAME->get(Value("round")).to_string();
+        }
+        platform::log("[%.1f s] %s (%s)%s", t, state_name(G.STATE), G.STAGE == RUN ? "run" : G.STAGE == MAIN_MENU ? "main menu" : "other",
+                      where.c_str());
+        prev_state = G.STATE;
+        prev_stage = G.STAGE;
+    }
+    const bool overlay = (bool)G.OVERLAY_MENU;
+    if (overlay != prev_overlay) {
+        platform::log("[%.1f s] menu %s", t, overlay ? "opened" : "closed");
+        prev_overlay = overlay;
+    }
+    // touch <-> controller (sticks and buttons count as one, so using both does not fill the log)
+    if (G.CONTROLLER && !G.CONTROLLER->HID.last_type.empty()) {
+        const std::string &ty = G.CONTROLLER->HID.last_type;
+        const std::string kind = ty == "touch" || ty == "mouse" ? "touch" : "controller";
+        if (kind != prev_input) {
+            platform::log("[%.1f s] input: %s", t, kind.c_str());
+            prev_input = kind;
+        }
+    }
+    heartbeat += dt;
+    beat_time += dt;
+    beat_frames++;
+    if (heartbeat >= 60) {
+        int ram, cdram;
+        platform::free_memory_mb(ram, cdram);
+        platform::log("[%.1f s] alive: %.1f fps | %s | free MB ram %d cdram %d", t, beat_frames / beat_time, state_name(G.STATE), ram, cdram);
+        heartbeat = beat_time = 0;
+        beat_frames = 0;
+    }
+}
+
 void perf_frame(double dt, uint32_t buttons) {
+    trail_frame(dt);
     bench_frame(dt, buttons);
     if (kDev && G.vl_bench == 0) page_frame(dt);
     static const char *forced = std::getenv("VL_BENCH");  // PC: render one bench mode

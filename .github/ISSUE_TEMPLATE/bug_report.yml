@@ -1,0 +1,54 @@
+name: Bug report
+description: Something went wrong in Vitalatro (a crash, a wrong rule, a visual glitch...)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! The game's log says what it was doing when something went wrong, so please attach it.
+
+        **How to get the log:** open VitaShell, go to `ux0:data/Vitalatro/` and copy `log.txt` to your PC
+        (VitaShell's FTP or USB mode). If you already reopened the game after a crash, the log of the crashed
+        session is `log_prev.txt`: attach that one too.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you were doing and what went wrong. Screenshots or photos help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: Steps, if you know them (for example "open Collection, then Jokers").
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - The game closed (crash)
+        - The console turned off or restarted
+        - Progress or settings were lost
+        - Wrong game behaviour (a joker, a rule, a score...)
+        - Visual problem
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Vita firmware
+      placeholder: "3.65"
+  - type: input
+    id: version
+    attributes:
+      label: When did you generate your VPK?
+      description: The date you made the VPK on the generator page (the game only updates when you generate a new one).
+      placeholder: "2026-11-03"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Drag `log.txt` (and `log_prev.txt` after a crash) here, or paste the last lines.
+      render: text

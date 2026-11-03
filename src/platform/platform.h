@@ -11,6 +11,12 @@ bool read_file(const char *path, std::string &out);
 // Save data lives elsewhere (ux0:data/Vitalatro on Vita).
 bool read_save(const char *path, std::string &out);
 bool write_save(const char *path, const std::string &data);  // atomic: temp file + rename
+// profile.jkr and meta.jkr keep their previous version as <file>.bak when rewritten
+inline bool keep_backup(const char *path) {
+    const std::string p(path);
+    auto ends = [&](const char *s) { const std::string e(s); return p.size() >= e.size() && p.compare(p.size() - e.size(), e.size(), e) == 0; };
+    return ends("/profile.jkr") || ends("/meta.jkr");
+}
 bool remove_save(const char *path);
 void make_save_dir(const char *name);  // a subdirectory of the save root (profile folders)
 [[noreturn]] void fatal(const char *fmt, ...);
@@ -63,6 +69,7 @@ void free_memory_mb(int &user, int &cdram);
 // ---- the dev server (VL_DEV builds): a TCP listener on the local network
 bool net_init();               // false when there is no network
 std::string local_ip();        // "" when unknown
+std::string system_version();  // the firmware ("3.65"), for the log's session header
 int tcp_listen(int port);      // a listening socket, -1 on failure
 int tcp_accept(int listener);  // blocks; -1 on failure
 int tcp_recv(int s, void *buf, int n);  // bytes read, <= 0 when the peer closed

@@ -65,6 +65,7 @@ bool write_save(const char *path, const std::string &data) {
         if (!f) return false;
     }
     std::error_code ec;
+    if (keep_backup(path) && std::filesystem::exists(full, ec)) std::filesystem::rename(full, full + ".bak", ec);
     std::filesystem::rename(tmp, full, ec);
     return !ec;
 }
@@ -221,6 +222,7 @@ void free_memory_mb(int &user, int &cdram) { user = cdram = -1; }
 // ---- dev server
 bool net_init() { return true; }
 std::string local_ip() { return "127.0.0.1"; }
+std::string system_version() { return "PC"; }
 
 int tcp_listen(int port) {
     int s = ::socket(AF_INET, SOCK_STREAM, 0);

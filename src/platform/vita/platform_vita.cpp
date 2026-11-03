@@ -1,6 +1,7 @@
 #include <psp2/ctrl.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
+#include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/sysmem.h>
@@ -87,7 +88,14 @@ bool write_save(const char *path, const std::string &data) {
     int w = sceIoWrite(fd, data.data(), (SceSize)data.size());
     sceIoClose(fd);
     if (w != (int)data.size()) return false;
-    sceIoRemove(full.c_str());
+    if (keep_backup(path)) {
+        // the previous profile/meta stays as .bak (a bad write or a bug cannot take all the progress)
+        const std::string bak = full + ".bak";
+        sceIoRemove(bak.c_str());
+        sceIoRename(full.c_str(), bak.c_str());
+    } else {
+        sceIoRemove(full.c_str());
+    }
     return sceIoRename(tmp.c_str(), full.c_str()) >= 0;
 }
 
@@ -326,6 +334,13 @@ void restart_app() {
     sceAppMgrLoadExec("app0:eboot.bin", nullptr, nullptr);
     sceKernelExitProcess(0);
     for (;;) {}
+}
+
+std::string system_version() {
+    SceKernelSystemSwVersion v{};
+    v.size = sizeof v;
+    if (sceKernelGetSystemSwVersion(&v) < 0) return "?";
+    return std::string(v.versionString, strnlen(v.versionString, sizeof v.versionString));
 }
 
 void free_memory_mb(int &user, int &cdram) {
