@@ -22,4 +22,12 @@ void slider_descreet(UIElement *e, double per);
 // G.FUNCS.text_input_key{key = key, caps = caps} for the hooked text input
 void text_input_key(std::string key, bool caps);
 
+// Vitalatro: a PC save to import into profile slot `slot` (dir: "import/<n>/", on the memory card
+// or, in_app, inside the VPK)
+struct PcImport {
+    bool found = false, in_app = false;
+    std::string dir;
+};
+PcImport find_pc_import(int slot);
+
 }  // namespace vl

@@ -620,7 +620,9 @@ void load_profile_fn() {
     wipe_off();
 }
 
-void delete_profile(UIElement *e) {
+// The profile screen's two-step confirmation (delete_profile): the first press shows "click again to
+// confirm" and disables the button briefly; true on the confirming press
+bool confirm_press(UIElement *e) {
     UIElement *warning_text = e->box->get_UIE_by_ID("warning_text");
     if (warning_text->config->get(K("colour")) != G.colour("WHITE")) {
         warning_text->juice_up();
@@ -643,8 +645,13 @@ void delete_profile(UIElement *e) {
         d.blocking = false;
         G.E_MANAGER->add_event(std::move(d));
         play_sound("tarot2", 1, 0.4f);
-        return;
+        return false;
     }
+    return true;
+}
+
+void delete_profile(UIElement *e) {
+    if (!confirm_press(e)) return;
     std::string p = std::to_string(G.focused_profile);
     for (const char *f : {"/save.jkr", "/meta.jkr", "/unlock_notify.jkr"}) {
         platform::remove_save((p + f).c_str());
@@ -661,7 +668,75 @@ void delete_profile(UIElement *e) {
         change_tab(static_cast<UIBox *>(G.OVERLAY_MENU.get())->get_UIE_by_ID(("tab_but_" + p).c_str()));
     }
 }
+
+// Vitalatro: "Import PC save" puts the PC game's profile (%APPDATA%/Balatro/<n>/) in the focused slot.
+// The files are the same format; they come from the memory card (ux0:data/Vitalatro/import/<n>/,
+// copied with VitaShell) or from inside the VPK (import/<n>/, added by the generator page).
+void import_pc_save(UIElement *e) {
+    if (!confirm_press(e)) return;
+    PcImport src = find_pc_import(G.focused_profile);
+    if (!src.found) return;
+    auto read = [&](const char *f, std::string &out) {
+        const std::string path = src.dir + f;
+        return src.in_app ? platform::read_file(path.c_str(), out) : platform::read_save(path.c_str(), out);
+    };
+    std::string profile_raw, meta_raw, save_raw;
+    read("profile.jkr", profile_raw);
+    const Value profile = parse_save_text(profile_raw);
+    if (!profile.truthy()) {
+        platform::log("import: %sprofile.jkr is not a readable save", src.dir.c_str());
+        play_sound("cancel");
+        return;
+    }
+    const bool has_meta = read("meta.jkr", meta_raw) && parse_save_text(meta_raw).truthy();
+    const bool has_save = read("save.jkr", save_raw) && parse_save_text(save_raw).truthy();
+
+    // what the slot had goes to <n>/before_import/ first
+    const std::string p = std::to_string(G.focused_profile);
+    platform::make_save_dir(p.c_str());
+    platform::make_save_dir((p + "/before_import").c_str());
+    for (const char *f : {"profile.jkr", "meta.jkr", "save.jkr"}) {
+        std::string old;
+        if (platform::read_save((p + "/" + f).c_str(), old)) platform::write_save((p + "/before_import/" + f).c_str(), old);
+        else platform::remove_save((p + "/before_import/" + f).c_str());
+    }
+    platform::write_save((p + "/profile.jkr").c_str(), profile_raw);
+    if (has_meta) platform::write_save((p + "/meta.jkr").c_str(), meta_raw);
+    else platform::remove_save((p + "/meta.jkr").c_str());
+    if (has_save) platform::write_save((p + "/save.jkr").c_str(), save_raw);
+    else platform::remove_save((p + "/save.jkr").c_str());
+    platform::remove_save((p + "/unlock_notify.jkr").c_str());
+    platform::log("import: %s -> profile %s (meta %d, run %d)", src.dir.c_str(), p.c_str(), has_meta ? 1 : 0, has_save ? 1 : 0);
+
+    // G.FILES as load_all_files would have read them
+    files_clear(p + "/save.jkr");
+    G.FILES->set(Value(p + "/profile.jkr"), profile);
+    G.FILES->set(Value(p + "/meta.jkr"), has_meta ? parse_save_text(meta_raw) : Value());
+    if (has_save) G.FILES->set(Value(p + "/save.jkr"), parse_save_text(save_raw));
+    G.G_TABLE->set("SAVED_GAME", Value());
+    G.DISCOVER_TALLIES = nullptr;
+    G.PROGRESS = nullptr;
+    play_sound("holo1", 1.5f, 0.6f);
+    if (G.focused_profile == (int)G.SETTINGS->get(K("profile")).num()) {
+        load_profile_fn();  // reloads the profile, its unlocks and the main menu
+    } else {
+        G.load_profile(G.focused_profile);
+        change_tab(static_cast<UIBox *>(G.OVERLAY_MENU.get())->get_UIE_by_ID(("tab_but_" + p).c_str()));
+    }
+}
 }  // namespace
+
+PcImport find_pc_import(int slot) {
+    // the PC profile with the slot's number, else the PC's profile 1; the memory card before the VPK
+    for (const bool in_app : {false, true})
+        for (const int n : {slot, 1}) {
+            const std::string dir = "import/" + std::to_string(n) + "/";
+            std::string raw;
+            const std::string path = dir + "profile.jkr";
+            if (in_app ? platform::read_file(path.c_str(), raw) : platform::read_save(path.c_str(), raw)) return {true, in_app, dir};
+        }
+    return {};
+}
 
 void register_button_callbacks() {
     auto &F = G.FUNCS;
@@ -783,6 +858,12 @@ void register_button_callbacks() {
         }
     };
     F["delete_profile"] = delete_profile;
+    F["import_pc_save"] = import_pc_save;
+    F["can_import_pc_save"] = [](UIElement *e) {
+        const bool off = e->config->get(K("disable_button")).truthy();
+        e->config->set("colour", off ? fld(G.colour("UI"), "BACKGROUND_INACTIVE") : G.colour("GREEN"));
+        e->config->set("button", off ? Value() : Value("import_pc_save"));
+    };
     F["can_unlock_all"] = [](UIElement *e) {
         if (fld(G.PROFILES->get(G.SETTINGS->get(K("profile"))), "all_unlocked").truthy() || e->config->get(K("disable_button")).truthy()) {
             e->config->set("colour", fld(G.colour("UI"), "BACKGROUND_INACTIVE"));

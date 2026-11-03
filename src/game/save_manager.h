@@ -10,6 +10,8 @@ namespace vl {
 
 // load_local_file(_file): the unpacked table, nil when missing or unreadable
 Value load_local_file(const std::string &file);
+// a save file's bytes (raw DEFLATE or plain STR_PACK text) unpacked: nil when not a table
+Value parse_save_text(const std::string &raw);
 // get_compressed(_file): the file's text, decompressed when needed; false when missing
 bool get_compressed(const std::string &file, std::string &out);
 // G.SAVE_MANAGER.request_channel:push(request): the table is packed now (on this thread),

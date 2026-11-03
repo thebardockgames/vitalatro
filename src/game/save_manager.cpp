@@ -95,6 +95,14 @@ bool get_compressed(const std::string &file, std::string &out) {
     return inflate(raw, out);
 }
 
+Value parse_save_text(const std::string &raw) {
+    std::string text;
+    if (raw.compare(0, 6, "return") == 0) text = raw;
+    else if (raw.empty() || !inflate(raw, text)) return Value();
+    Value v = parse_lua_literal(text);
+    return v.is_table() ? v : Value();
+}
+
 Value load_local_file(const std::string &file) {
     if (file.find("unlock_notify") != std::string::npos) return Value();
     std::string text;

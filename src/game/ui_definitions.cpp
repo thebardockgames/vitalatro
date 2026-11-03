@@ -13,6 +13,7 @@
 #include "engine/sprite.h"
 #include "engine/text.h"
 #include "engine/ui.h"
+#include "game/button_callbacks.h"
 #include "game/card.h"
 #include "game/functions.h"
 #include "game/card_ui.h"
@@ -1477,7 +1478,13 @@ TableRef profile_option(int _profile) {
                                         node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}),
                                              A({button(3, 4, 0.6, col("RED"), "can_delete_profile", "delete_profile",
                                                        _profile == current ? localize("b_reset_profile") : localize("b_delete_profile"), 0.3)})),
-                                        third}))}))})),
+                                        third,
+                                        // Vitalatro: a PC save to import (memory card or VPK), see import_pc_save
+                                        find_pc_import(_profile).found
+                                            ? node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}),
+                                                   A({button(3, 4, 0.6, col("GREEN"), "can_import_pc_save", "import_pc_save",
+                                                             Value("Import PC save"), 0.3)}))
+                                            : Value()}))}))})),
                 node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
                      A({node(UIT_T, vl::T({{"id", "warning_text"}, {"text", localize("ph_click_confirm")}, {"scale", 0.4}, {"colour", col("CLEAR")}}))}))}))
             .table());
