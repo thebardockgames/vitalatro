@@ -48,6 +48,29 @@
     <div class="status" id="file-status" role="status" aria-live="polite" hidden></div>
   </section>
 
+  <section class="card step" id="step-save">
+    <h2><span class="num">+</span> Opcional: trae tu partida de PC</h2>
+    <p>Si juegas Balatro en Steam, elige la carpeta de tu guardado y el VPK la llevará dentro.
+      En la Vita, ve a <em>Perfil</em> y pulsa <strong>Import PC save</strong> (dos veces para confirmar).
+      Lo que tuviera ese perfil en la Vita se guarda antes en <span class="mono">before_import</span>.</p>
+    <label class="drop small" id="save-drop" tabindex="0">
+      <input type="file" id="save-dir" webkitdirectory multiple>
+      <span class="drop-main">Elige la carpeta <span class="mono">Balatro</span> de tu guardado</span>
+      <span class="drop-sub">o la carpeta de un perfil (<span class="mono">1</span>, <span class="mono">2</span>, <span class="mono">3</span>)</span>
+    </label>
+    <details class="help">
+      <summary>¿Dónde está mi guardado?</summary>
+      <ul>
+        <li><strong>Windows:</strong> <span class="mono">%APPDATA%\Balatro</span> (pega esa ruta en la barra del
+          explorador de archivos o del selector de carpetas).</li>
+        <li><strong>Linux / Steam Deck (Proton):</strong> <span class="mono">~/.local/share/Steam/steamapps/compatdata/2379780/pfx/drive_c/users/steamuser/AppData/Roaming/Balatro</span></li>
+        <li>Se copian el perfil, los desbloqueos y la partida en curso. Los logros de Steam no.</li>
+        <li>Tu guardado tampoco sale de tu dispositivo.</li>
+      </ul>
+    </details>
+    <div class="status" id="save-status" role="status" aria-live="polite" hidden></div>
+  </section>
+
   <section class="card step" id="step-build" aria-disabled="true">
     <h2><span class="num">2</span> Genera el VPK</h2>
     <button class="btn primary" id="build" disabled>Generar VPK</button>

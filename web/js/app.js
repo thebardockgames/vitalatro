@@ -76,7 +76,9 @@
       downloadUrl = URL.createObjectURL(m.blob);
       download.href = downloadUrl;
       download.hidden = false;
-      status(buildStatus, 'ok', '✔ VPK generado', '(' + sizeMB(m.blob.size) + '). Descárgalo e instálalo en tu Vita.');
+      status(buildStatus, 'ok', '✔ VPK generado', '(' + sizeMB(m.blob.size) + '). Descárgalo e instálalo en tu Vita.' +
+        (m.trophies ? ' Incluye los trofeos (necesitan el plugin NoTrpDrm).'
+                    : ' Sin trofeos: no se pudieron descargar sus iconos (el juego funciona igual).'));
       buildBtn.disabled = true;  // the worker let go of the game: pick the file again to rebuild
     } else if (m.type === 'error') {
       busy = false;
@@ -94,6 +96,34 @@
   }
 
   input.addEventListener('change', function () { choose(input.files[0]); input.value = ''; });
+
+  // Optional PC save: the files of %APPDATA%/Balatro/<n>/ go into the VPK as import/<n>/ (the game's
+  // "Import PC save" button reads them). Picking the Balatro folder brings every profile; picking one
+  // profile folder (or its files) counts as that number, else 1.
+  var saveInput = $('save-dir'), saveStatus = $('save-status');
+  var saveFiles = [];
+  saveInput.addEventListener('change', function () {
+    saveFiles = [];
+    var profiles = {};
+    Array.prototype.forEach.call(saveInput.files, function (f) {
+      var rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+      var m = rel.match(/(?:^|\/)(?:([1-3])\/)?(profile|meta|save)\.jkr$/);
+      if (!m || f.size > 4 * 1048576) return;
+      var n = m[1] || ((rel.match(/^([1-3])\//) || [])[1]) || '1';
+      saveFiles.push({ path: 'import/' + n + '/' + m[2] + '.jkr', file: f });
+      profiles[n] = profiles[n] || {};
+      profiles[n][m[2]] = true;
+    });
+    var nums = Object.keys(profiles).filter(function (n) { return profiles[n].profile; }).sort();
+    saveFiles = saveFiles.filter(function (s) { return nums.indexOf(s.path.split('/')[1]) >= 0; });
+    if (!nums.length) {
+      status(saveStatus, 'err', '✘', 'No encontré ningún profile.jkr en esa carpeta. Elige la carpeta Balatro de tu guardado.');
+      return;
+    }
+    status(saveStatus, 'ok', '✔ Guardado de PC listo:', 'perfil ' + nums.join(', ') +
+      (nums.some(function (n) { return profiles[n].save; }) ? ' (con partida en curso)' : '') + '. Irá dentro del VPK.');
+    saveInput.value = '';
+  });
   drop.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
   });
@@ -119,6 +149,13 @@
     buildStatus.hidden = true;
     progress.hidden = false;
     setProgress(0, 'Preparando…');
-    getWorker().postMessage({ cmd: 'build' });
+    Promise.all(saveFiles.map(function (s) {
+      return s.file.arrayBuffer().then(function (b) { return { path: s.path, data: new Uint8Array(b) }; });
+    })).then(function (saves) {
+      getWorker().postMessage({ cmd: 'build', saves: saves });
+    }, function () {
+      busy = false;
+      status(buildStatus, 'err', '✘ Error:', 'no se pudo leer el guardado de PC; elige la carpeta otra vez.');
+    });
   });
 })();

@@ -1,6 +1,7 @@
 // Native sceGxm backend for PS Vita. Shaders are Cg programs precompiled to .gxp with psp2cgc and
 // loaded from app0:shaders/. Per-frame vertex/index data lives in a ring of frame arenas guarded
 // by GPU notifications, so the CPU never stalls on the GPU unless it is a full frame ahead.
+#include <psp2/common_dialog.h>
 #include <psp2/display.h>
 #include <psp2/gxm.h>
 #include <psp2/kernel/sysmem.h>
@@ -73,6 +74,7 @@ void patcher_host_free(void *, void *mem) { std::free(mem); }
 // ---------------------------------------------------------------------------- state
 struct DisplayData { void *address; };
 volatile bool g_vsync = true;
+bool g_system_dialog = false;
 
 void display_callback(const void *cb_data) {
     const DisplayData *d = (const DisplayData *)cb_data;
@@ -91,6 +93,7 @@ struct Target {  // a sceGxm render target + depth surface shared by all surface
     SceGxmRenderTarget *rt;
     SceGxmDepthStencilSurface depth;
     SceUID depth_uid;
+    void *depth_mem;
 };
 
 struct GxmTex {
@@ -164,6 +167,7 @@ Target &target_for(int w, int h) {
     void *dmem = gpu_alloc(SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, 4 * dw * dh,
                            SCE_GXM_DEPTHSTENCIL_SURFACE_ALIGNMENT,
                            SCE_GXM_MEMORY_ATTRIB_READ | SCE_GXM_MEMORY_ATTRIB_WRITE, &t.depth_uid);
+    t.depth_mem = dmem;
     sceGxmDepthStencilSurfaceInit(&t.depth, SCE_GXM_DEPTH_STENCIL_FORMAT_S8D24,
                                   SCE_GXM_DEPTH_STENCIL_SURFACE_TILED, dw, dmem, nullptr);
     sceGxmDepthStencilSurfaceSetBackgroundDepth(&t.depth, 1.0f);
@@ -367,6 +371,7 @@ bool backend_init() {
 }
 
 void backend_set_vsync(bool on) { g_vsync = on; }
+void backend_set_system_dialog(bool on) { g_system_dialog = on; }
 
 // backend_create_texture only allocates and fills its own memory block (kernel calls), so worker
 // threads may create textures (e.g. fonts decoded in the background)
@@ -736,6 +741,20 @@ void backend_submit(const FrameData &f) {
                    c.index_count);
     }
     end_scene(true);
+
+    if (g_system_dialog) {
+        // the system draws its dialog (trophy setup) into the frame about to be shown
+        SceCommonDialogUpdateParam up{};
+        up.renderTarget.colorFormat = SCE_GXM_COLOR_FORMAT_A8B8G8R8;
+        up.renderTarget.surfaceType = SCE_GXM_COLOR_SURFACE_LINEAR;
+        up.renderTarget.width = kW;
+        up.renderTarget.height = kH;
+        up.renderTarget.strideInPixels = kStride;
+        up.renderTarget.colorSurfaceData = g_disp_mem[g_back];
+        up.renderTarget.depthSurfaceData = target_for(kW, kH).depth_mem;
+        up.displaySyncObject = g_disp_sync[g_back];
+        sceCommonDialogUpdate(&up);
+    }
 
     sceGxmPadHeartbeat(&g_disp_surf[g_back], g_disp_sync[g_back]);
     DisplayData dd{g_disp_mem[g_back]};

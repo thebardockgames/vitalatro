@@ -275,4 +275,17 @@ void make_livearea(const Game &game, std::vector<OutFile> &out) {
     (void)scale_nearest;
 }
 
+std::vector<uint8_t> make_trophy_icon0(const Game &game) {
+    // the startup gate's look at the trophy set icon's size: the logo over the swirl
+    const uint8_t SHADOW[3] = {0, 0, 0};
+    Image logo = load(game, "resources/textures/1x/balatro.png");
+    Image im = background(320, 176, 4, 2.1, 1.3);
+    int lh = 156, lw = int(std::floor(double(logo.w) * lh / logo.h + 0.5));
+    if (lw > 304) { lw = 304; lh = int(std::floor(double(logo.h) * lw / logo.w + 0.5)); }
+    Image small = downscale(logo, lw, lh);
+    blend(im, small, (320 - lw) / 2 + 2, (176 - lh) / 2 + 3, SHADOW, 0.4);
+    blend(im, small, (320 - lw) / 2, (176 - lh) / 2);
+    return png_encode_pil(im, false);
+}
+
 }  // namespace vlab

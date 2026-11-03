@@ -67,7 +67,7 @@ add_custom_command(OUTPUT ${EXTRACT_H}
   DEPENDS ${EXTRACT_LUA} ${CMAKE_CURRENT_SOURCE_DIR}/embed.cmake)
 
 set(CORE_SRC
-  src/archive.cpp src/builder.cpp src/fonts.cpp src/livearea.cpp src/lua_data.cpp src/pips.cpp src/png_io.cpp
+  src/archive.cpp src/builder.cpp src/fonts.cpp src/livearea.cpp src/lua_data.cpp src/pips.cpp src/png_io.cpp src/trophy.cpp
   ${EXTRACT_H})
 add_library(vl_builder STATIC ${CORE_SRC})
 target_include_directories(vl_builder PUBLIC src ${CMAKE_CURRENT_BINARY_DIR}/gen

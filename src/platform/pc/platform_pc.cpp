@@ -223,6 +223,8 @@ void free_memory_mb(int &user, int &cdram) { user = cdram = -1; }
 bool net_init() { return true; }
 std::string local_ip() { return "127.0.0.1"; }
 std::string system_version() { return "PC"; }
+void trophies_frame() {}
+void trophy_unlock(int id) { log("trophy %d: unlock (PC: none)", id); }
 
 int tcp_listen(int port) {
     int s = ::socket(AF_INET, SOCK_STREAM, 0);

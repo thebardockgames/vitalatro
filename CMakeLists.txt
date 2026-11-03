@@ -87,6 +87,7 @@ if(VL_TARGET STREQUAL "vita")
     src/audio/output_vita.cpp
     src/gfx/gxm/backend_gxm.cpp
     src/platform/vita/platform_vita.cpp
+    src/platform/vita/trophies_vita.cpp
     src/main_vita.cpp)
   target_include_directories(vitalatro PRIVATE src third_party)
   target_link_options(vitalatro PRIVATE -Wl,-T,${CMAKE_SOURCE_DIR}/src/platform/vita/vitalatro.ld)
@@ -97,7 +98,7 @@ if(VL_TARGET STREQUAL "vita")
   target_link_libraries(vitalatro
     SceGxm_stub SceDisplay_stub SceCtrl_stub SceTouch_stub SceAudio_stub
     ScePower_stub SceSysmodule_stub SceAppUtil_stub SceAppMgr_stub SceCommonDialog_stub
-    SceNet_stub SceNetCtl_stub
+    SceNet_stub SceNetCtl_stub SceNpTrophy_stub_weak
     pthread m)
 
   vita_create_self(eboot.bin vitalatro UNSAFE)

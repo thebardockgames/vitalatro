@@ -444,6 +444,7 @@ bool init() {
 }
 
 void set_vsync(bool on) { backend_set_vsync(on); }
+void set_system_dialog(bool on) { backend_set_system_dialog(on); }
 
 namespace {
 uint32_t frame_counter = 0;

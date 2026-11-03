@@ -548,7 +548,12 @@ void fetch_achievements() {
     if (G.F_NO_ACHIEVEMENTS) return;
     if (!G.SETTINGS->get(K("ACHIEVEMENTS_EARNED")).truthy()) G.SETTINGS->set("ACHIEVEMENTS_EARNED", Value(new_table()));
     G.SETTINGS->get(K("ACHIEVEMENTS_EARNED")).table()->each([&](const Value &k, const Value &) {
-        if (Table *a = G.ACHIEVEMENTS->get(k).table()) a->set("earned", true);
+        if (Table *a = G.ACHIEVEMENTS->get(k).table()) {
+            a->set("earned", true);
+            // Vitalatro: achievements earned before (or before the trophies existed) get their
+            // trophy too; ones the console already has are skipped
+            platform::trophy_unlock((int)a->get(K("order")).num() - 1);
+        }
     });
 }
 
@@ -570,6 +575,8 @@ void unlock_achievement(const char *name) {
                 if (G.FILE_HANDLER) G.FILE_HANDLER->set("force", true);
             }
             a->set("earned", true);
+            // Vitalatro: the achievement's trophy (BAL_01 = trophy 0), when the VPK has the pack
+            platform::trophy_unlock((int)a->get(K("order")).num() - 1);
         }
         if (set) notify_alert(Value(n), Value());
         return true;

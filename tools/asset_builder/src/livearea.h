@@ -13,4 +13,7 @@ namespace vlab {
 // the startup gate), so the published package holds no game artwork.
 void make_livearea(const Game &game, std::vector<OutFile> &out);
 
+// The trophy set's icon (ICON0.PNG of TROPHY.TRP, 320x176 PNG) in the startup gate's style.
+std::vector<uint8_t> make_trophy_icon0(const Game &game);
+
 }  // namespace vlab

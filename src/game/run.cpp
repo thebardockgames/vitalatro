@@ -289,6 +289,7 @@ double game_frame(double dt) {
     double input_now = (time_now() - ti) * 1000;
     dt_smooth = std::min(0.8 * dt_smooth + 0.2 * dt, 0.1);
     Font::pump();
+    platform::trophies_frame();  // trophy start-up (the system setup dialog), Vita with NoTrpDrm
     double t0 = time_now();
     G.update(dt_smooth);
     double t1 = time_now();

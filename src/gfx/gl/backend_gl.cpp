@@ -257,6 +257,7 @@ bool backend_init() {
 }
 
 void backend_set_vsync(bool) {}
+void backend_set_system_dialog(bool) {}
 int backend_screen_width() { return g_w; }
 int backend_screen_height() { return g_h; }
 

@@ -1,4 +1,5 @@
 // vl_asset_builder <Balatro.exe | .apk | extracted game dir> <out_dir> [--vpk <file> --base <dir>]
+//   [--trophy-icons <dir with TROP000.png..TROP030.png> [--npcommid VLTR00001_00]]
 // Writes the generated files under out_dir (the same tree as build/assets_vita minus shaders,
 // plus sce_sys/), and optionally the whole VPK with the base package from <dir>
 // (eboot.bin, sce_sys/param.sfo, sce_sys/livearea/contents/template.xml, shaders/*.gxp).
@@ -11,6 +12,8 @@
 
 #include "archive.h"
 #include "builder.h"
+#include "livearea.h"
+#include "trophy.h"
 
 namespace fs = std::filesystem;
 using namespace vlab;
@@ -28,13 +31,15 @@ int main(int argc, char **argv) {
                      argv[0]);
         return 2;
     }
-    std::string in = argv[1], outdir = argv[2], vpk, base;
+    std::string in = argv[1], outdir = argv[2], vpk, base, trophy_icons, npcommid = TROPHY_NPCOMMID;
     bool sce_sys = true;  // --no-sce-sys: only build_assets.py's files (a drop-in for build/assets_vita)
     for (int i = 3; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--vpk" && i + 1 < argc) vpk = argv[++i];
         else if (a == "--base" && i + 1 < argc) base = argv[++i];
         else if (a == "--no-sce-sys") sce_sys = false;
+        else if (a == "--trophy-icons" && i + 1 < argc) trophy_icons = argv[++i];
+        else if (a == "--npcommid" && i + 1 < argc) npcommid = argv[++i];
         else { std::fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     }
     try {
@@ -50,6 +55,19 @@ int main(int argc, char **argv) {
             std::printf("[%3d%%] %s\n", int(f * 100), label.c_str());
             std::fflush(stdout);
         }, sce_sys);
+        if (!trophy_icons.empty()) {
+            // the NoTrpDrm trophy pack with these icons (the page fetches the same ones from Steam's CDN)
+            std::vector<std::vector<uint8_t>> icons;
+            for (int t = 0; t < TROPHY_COUNT; t++) {
+                char name[32];
+                std::snprintf(name, sizeof name, "TROP%03d.png", t);
+                std::ifstream s(fs::u8path(trophy_icons) / name, std::ios::binary);
+                if (!s) throw std::runtime_error(std::string("missing trophy icon ") + name);
+                icons.emplace_back(std::istreambuf_iterator<char>(s), std::istreambuf_iterator<char>());
+            }
+            files.push_back({trp_path(npcommid), make_trp(files, icons, make_trophy_icon0(*game), npcommid)});
+            std::sort(files.begin(), files.end(), [](const OutFile &a, const OutFile &b) { return a.path < b.path; });
+        }
         for (const auto &f : files) write_file(fs::u8path(outdir) / fs::u8path(f.path), f.data);
         std::printf("%zu files in %s\n", files.size(), outdir.c_str());
         if (!vpk.empty()) {

@@ -77,6 +77,9 @@ struct TextureDesc {
 
 bool init();  // creates the display / context
 void set_vsync(bool on);
+// A system dialog (common dialog: the trophy setup) is open: each presented frame lets the system
+// draw it over the game (sceCommonDialogUpdate on the Vita; nothing on PC)
+void set_system_dialog(bool on);
 
 Texture *create_texture(const TextureDesc &desc);
 void destroy_texture(Texture *t);

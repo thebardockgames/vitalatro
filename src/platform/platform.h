@@ -70,6 +70,12 @@ void free_memory_mb(int &user, int &cdram);
 bool net_init();               // false when there is no network
 std::string local_ip();        // "" when unknown
 std::string system_version();  // the firmware ("3.65"), for the log's session header
+
+// Trophies (Vita, NoTrpDrm + the VPK's trophy pack): trophies_frame() drives their start-up once per
+// frame (the system's setup dialog); trophy_unlock(id) unlocks one (BAL_01 = 0), queued until they
+// are ready. No pack or no plugin: nothing happens. PC: unlocks are only logged.
+void trophies_frame();
+void trophy_unlock(int id);
 int tcp_listen(int port);      // a listening socket, -1 on failure
 int tcp_accept(int listener);  // blocks; -1 on failure
 int tcp_recv(int s, void *buf, int n);  // bytes read, <= 0 when the peer closed

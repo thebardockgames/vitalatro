@@ -150,6 +150,7 @@ h2 {
   background: rgba(0, 156, 253, 0.12);
   outline: none;
 }
+.drop.small { padding-top: 18px; padding-bottom: 18px; }
 .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .drop-icon {
   width: 40px;

@@ -74,6 +74,7 @@ struct FrameData {
 // Implemented by each backend.
 bool backend_init();
 void backend_set_vsync(bool on);
+void backend_set_system_dialog(bool on);
 int backend_screen_width();
 int backend_screen_height();
 void backend_create_texture(Texture *t, const TextureDesc &d);

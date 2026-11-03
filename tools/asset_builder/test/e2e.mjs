@@ -21,6 +21,12 @@ const check = await page.textContent('#file-status');
 console.log('check:', check);
 if (shots) await page.screenshot({ path: `${shots}/checked.png` });
 if (!(await page.isEnabled('#build'))) { await browser.close(); process.exit(2); }
+// SAVE_DIR=<a PC save folder>: the optional "bring your PC save" step (the VPK gets import/<n>/)
+if (process.env.SAVE_DIR) {
+  await page.setInputFiles('#save-dir', process.env.SAVE_DIR);
+  await page.waitForSelector('#save-status:not([hidden])');
+  console.log('save:', await page.textContent('#save-status'));
+}
 await page.click('#build');
 let last = '';
 const timer = setInterval(async () => {
