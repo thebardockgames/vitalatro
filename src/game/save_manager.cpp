@@ -95,6 +95,8 @@ bool get_compressed(const std::string &file, std::string &out) {
     return inflate(raw, out);
 }
 
+std::string compress_table(const Value &t) { return deflate(packed(t)); }
+
 Value parse_save_text(const std::string &raw) {
     std::string text;
     if (raw.compare(0, 6, "return") == 0) text = raw;

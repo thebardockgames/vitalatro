@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 
 const [url, gameFile, outVpk, shots] = process.argv.slice(2);
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 1000 }, acceptDownloads: true });
 const page = await ctx.newPage();
 page.on('console', (m) => console.log('console:', m.text()));

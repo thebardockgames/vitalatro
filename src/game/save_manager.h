@@ -12,6 +12,8 @@ namespace vl {
 Value load_local_file(const std::string &file);
 // a save file's bytes (raw DEFLATE or plain STR_PACK text) unpacked: nil when not a table
 Value parse_save_text(const std::string &raw);
+// a table as a save file's bytes (STR_PACK + raw DEFLATE, what the PC game reads)
+std::string compress_table(const Value &t);
 // get_compressed(_file): the file's text, decompressed when needed; false when missing
 bool get_compressed(const std::string &file, std::string &out);
 // G.SAVE_MANAGER.request_channel:push(request): the table is packed now (on this thread),

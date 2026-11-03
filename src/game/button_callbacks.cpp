@@ -669,6 +669,38 @@ void delete_profile(UIElement *e) {
     }
 }
 
+// Vitalatro: "Export for PC" writes the focused slot's profile, unlocks and run to
+// ux0:data/Vitalatro/export/<n>/, ready to copy over %APPDATA%/Balatro/<n>/ (same format). The current
+// profile is taken from memory (what the save thread may not have written yet); other slots from disk.
+void export_pc_save(UIElement *e) {
+    const int n = G.focused_profile;
+    const std::string p = std::to_string(n), dir = "export/" + p;
+    platform::make_save_dir("export");
+    platform::make_save_dir(dir.c_str());
+    int written = 0;
+    auto put = [&](const char *f, const std::string &bytes) {
+        if (!bytes.empty() && platform::write_save((dir + "/" + f).c_str(), bytes)) written++;
+        else platform::remove_save((dir + "/" + f).c_str());
+    };
+    if (n == (int)G.SETTINGS->get(K("profile")).num()) {
+        G.save_progress();  // G.FILES[profile.jkr/meta.jkr] up to date
+        put("profile.jkr", compress_table(G.PROFILES->get(n)));
+        put("meta.jkr", compress_table(G.FILES->get(Value(p + "/meta.jkr"))));
+        const Value run = files_get(p + "/save.jkr");
+        put("save.jkr", run.truthy() ? compress_table(run) : std::string());
+    } else {
+        for (const char *f : {"profile.jkr", "meta.jkr", "save.jkr"}) {
+            std::string raw;
+            put(f, platform::read_save((p + "/" + f).c_str(), raw) ? raw : std::string());
+        }
+    }
+    platform::log("export: profile %s -> ux0:data/Vitalatro/%s (%d files)", p.c_str(), dir.c_str(), written);
+    play_sound(written ? "holo1" : "cancel", 1.5f, 0.6f);
+    // the button's text (bound to G.vl_export_text) says where the files are
+    G.G_TABLE->set("vl_export_text", Value(written ? "Saved in data/Vitalatro/" + dir : std::string("Nothing to export")));
+    if (e) e->juice_up();
+}
+
 // Vitalatro: "Import PC save" puts the PC game's profile (%APPDATA%/Balatro/<n>/) in the focused slot.
 // The files are the same format; they come from the memory card (ux0:data/Vitalatro/import/<n>/,
 // copied with VitaShell) or from inside the VPK (import/<n>/, added by the generator page).
@@ -859,6 +891,13 @@ void register_button_callbacks() {
     };
     F["delete_profile"] = delete_profile;
     F["import_pc_save"] = import_pc_save;
+    F["export_pc_save"] = export_pc_save;
+    F["can_export_pc_save"] = [](UIElement *e) {
+        const bool has = check_profile(G.FILES->get(Value(std::to_string(G.focused_profile) + "/profile.jkr"))).first == false ||
+                         G.focused_profile == (int)G.SETTINGS->get(K("profile")).num();
+        e->config->set("colour", has ? G.colour("BLUE") : fld(G.colour("UI"), "BACKGROUND_INACTIVE"));
+        e->config->set("button", has ? Value("export_pc_save") : Value());
+    };
     F["can_import_pc_save"] = [](UIElement *e) {
         const bool off = e->config->get(K("disable_button")).truthy();
         e->config->set("colour", off ? fld(G.colour("UI"), "BACKGROUND_INACTIVE") : G.colour("GREEN"));

@@ -1457,6 +1457,11 @@ TableRef profile_option(int _profile) {
                                               : localize("b_create_profile");
     Value load_btn = button(4, 4, 0.8, col("BLUE"), "can_load_profile", "load_profile", load_text, 0.5);
     load_btn.table()->get(K("nodes"))[1]["config"].table()->set("ref_value", "load_button_text");
+    // Vitalatro: "Export for PC"; its text says where the files went once pressed (export_pc_save)
+    G.G_TABLE->set("vl_export_text", "Export for PC");
+    Value export_btn = button(3, 4, 0.6, col("BLUE"), "can_export_pc_save", "export_pc_save", Value("Export for PC"), 0.3);
+    export_btn.table()->get(K("nodes"))[1]["config"].table()->set("ref_table", Value(G.G_TABLE));
+    export_btn.table()->get(K("nodes"))[1]["config"].table()->set("ref_value", "vl_export_text");
     bool all_unlocked = fld(prof, "all_unlocked").truthy();
     Value third =
         (_profile == current && !fld(G.PROFILES->get(current), "all_unlocked").truthy())
@@ -1484,6 +1489,10 @@ TableRef profile_option(int _profile) {
                                             ? node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}),
                                                    A({button(3, 4, 0.6, col("GREEN"), "can_import_pc_save", "import_pc_save",
                                                              Value("Import PC save"), 0.3)}))
+                                            : Value(),
+                                        // Vitalatro: the slot's files for the PC game (export/<n>/), see export_pc_save
+                                        profile_data.truthy() || _profile == current
+                                            ? node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}), A({export_btn}))
                                             : Value()}))}))})),
                 node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
                      A({node(UIT_T, vl::T({{"id", "warning_text"}, {"text", localize("ph_click_confirm")}, {"scale", 0.4}, {"colour", col("CLEAR")}}))}))}))
