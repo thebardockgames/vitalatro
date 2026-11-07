@@ -1,5 +1,5 @@
 // vl_asset_builder <Balatro.exe | .apk | extracted game dir> <out_dir> [--vpk <file> --base <dir>]
-//   [--trophy-icons <dir with TROP001.png..TROP031.png, TROP000.png the platinum (optional)> [--npcommid VLTR00001_00]]
+//   [--trophy-icons <dir with TROP001.png..TROP031.png, TROP000.png the platinum, ICON0.png the set (optional)> [--npcommid VLTR00001_00]]
 // Writes the generated files under out_dir (the same tree as build/assets_vita minus shaders,
 // plus sce_sys/), and optionally the whole VPK with the base package from <dir>
 // (eboot.bin, sce_sys/param.sfo, sce_sys/livearea/contents/template.xml, shaders/*.gxp).
@@ -66,7 +66,13 @@ int main(int argc, char **argv) {
                 if (!s) throw std::runtime_error(std::string("missing trophy icon ") + name);
                 icons.emplace_back(std::istreambuf_iterator<char>(s), std::istreambuf_iterator<char>());
             }
-            files.push_back({trp_path(npcommid), make_trp(files, icons, make_trophy_icon0(*game), npcommid)});
+            // the set's icon: ICON0.png (320x176, the page uses Steam's store header), else drawn
+            std::vector<uint8_t> icon0;
+            if (std::ifstream s{fs::u8path(trophy_icons) / "ICON0.png", std::ios::binary})
+                icon0.assign(std::istreambuf_iterator<char>(s), std::istreambuf_iterator<char>());
+            else
+                icon0 = make_trophy_icon0(*game);
+            files.push_back({trp_path(npcommid), make_trp(files, icons, icon0, npcommid)});
             std::sort(files.begin(), files.end(), [](const OutFile &a, const OutFile &b) { return a.path < b.path; });
         }
         for (const auto &f : files) write_file(fs::u8path(outdir) / fs::u8path(f.path), f.data);

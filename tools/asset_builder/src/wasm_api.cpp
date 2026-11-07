@@ -4,7 +4,7 @@
 //   vlab_base_add(path, ptr, size), vlab_make_vpk() -> 0 / 1; vlab_vpk_data()/vlab_vpk_size()
 //   vlab_trophy_icon(i, ptr, size): trophy i's icon (PNG 240x240: 0 the platinum, BAL_nn = nn); with
 //     the 31 achievements' icons the VPK gets the NoTrpDrm trophy pack (vlab_trophies() -> 1); a
-//     missing platinum icon is drawn here instead
+//     missing platinum icon is drawn here instead; i = -1: the set's icon (PNG 320x176, else drawn)
 //   vlab_result_*: the built files one by one (for tests)
 //   vlab_close()
 #include <emscripten.h>
@@ -101,6 +101,7 @@ EMSCRIPTEN_KEEPALIVE void vlab_base_add(const char *path, uint8_t *data, size_t 
 EMSCRIPTEN_KEEPALIVE void vlab_trophy_icon(int i, uint8_t *data, size_t size) {
     if (g_trophy_icons.size() != size_t(TROPHY_COUNT + 1)) g_trophy_icons.assign(TROPHY_COUNT + 1, {});
     if (i >= 0 && i <= TROPHY_COUNT) g_trophy_icons[size_t(i)].assign(data, data + size);
+    else if (i == -1) g_trophy_icon0.assign(data, data + size);
     std::free(data);
 }
 

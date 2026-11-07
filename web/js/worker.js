@@ -77,7 +77,9 @@ function inspect(file) {
 // Steam's CDN while building (only these ids live here, not the images) and scaled to 240x240 PNG;
 // the platinum's (the PlayStation version's, as Exophase serves it) too. Any failure (offline,
 // blocked, a browser without OffscreenCanvas) only leaves the trophies out; without the platinum
-// icon the builder draws one.
+// icon the builder draws one. The set's icon (the Trophies app's list) is the Steam store's header
+// image, cropped to 320x176; without it the builder draws one.
+var TROPHY_SET_ICON = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2379780/7a85430784e4d613cdb0547414d8cf16ffa45747/header.jpg';
 var TROPHY_PLATINUM = 'https://m.exophase.com/psn/awards/l/8jj0347b.png';
 var TROPHY_CDN = 'https://shared.fastly.steamstatic.com/community_assets/images/apps/2379780/';
 var TROPHY_ICONS = [
@@ -93,22 +95,44 @@ var TROPHY_ICONS = [
   '0471d9277d26ba9f758ce01e6bab8f1687e81228', '9d3264dc164752ac2a7ada67cdabe33721ce42b0', '64787b53a89f5588b021d8198c94a657ba101c3e',
   '61e80b0eb403fed6e631bc7869c7f9d9839b80cb'];
 
-function trophyIcon(url) {
+// url's image as a w x h PNG: scaled to cover it, centred; with fit, all of it is kept (scaled to fit,
+// over a blurred cover of itself)
+function trophyIcon(url, w, h, fit) {
+  w = w || 240;
+  h = h || 240;
   return fetch(url, { mode: 'cors' }).then(function (r) {
     if (!r.ok) throw new Error('icon ' + r.status);
     return r.blob();
   }).then(function (b) {
     return createImageBitmap(b);
   }).then(function (bmp) {
-    var c = new OffscreenCanvas(240, 240);
+    var c = new OffscreenCanvas(w, h);
     var g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
-    g.drawImage(bmp, 0, 0, 240, 240);
+    var draw = function (s) {
+      var dw = bmp.width * s, dh = bmp.height * s;
+      g.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    };
+    if (fit) g.filter = 'blur(8px)';
+    draw(Math.max(w / bmp.width, h / bmp.height));
+    if (fit) {
+      g.filter = 'none';
+      draw(Math.min(w / bmp.width, h / bmp.height));
+    }
     return c.convertToBlob({ type: 'image/png' });
   }).then(function (png) {
     return png.arrayBuffer();
   }).then(function (buf) {
     return new Uint8Array(buf);
+  });
+}
+
+// the set's icon or null
+function trophySetIcon() {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return Promise.resolve(null);
+  return trophyIcon(TROPHY_SET_ICON, 320, 176, true).catch(function (e) {
+    console.warn('trophy set icon not fetched (drawn instead):', e && e.message);
+    return null;
   });
 }
 
@@ -135,9 +159,10 @@ function build(saves) {
     if (M._vlab_build() !== 0) throw new Error(info(M).error || 'error al generar los recursos');
     ready = false;
     progress(0.9, 'Descargando la base de Vitalatro y los iconos de los trofeos');
-    return Promise.all([getBase(), trophyIcons()]).then(function (r) {
-      var base = r[0], icons = r[1];
+    return Promise.all([getBase(), trophyIcons(), trophySetIcon()]).then(function (r) {
+      var base = r[0], icons = r[1], setIcon = r[2];
       if (icons) icons.forEach(function (png, i) { if (png) M._vlab_trophy_icon(i, copyIn(M, png), png.length); });
+      if (icons && setIcon) M._vlab_trophy_icon(-1, copyIn(M, setIcon), setIcon.length);
       // the optional PC save (import/<n>/*.jkr, read by the game's "Import PC save")
       base = base.concat(saves || []);
       base.forEach(function (f) {
