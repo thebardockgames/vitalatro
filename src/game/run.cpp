@@ -12,6 +12,7 @@
 #include "game/g.h"
 #include "game/input.h"
 #include "game/render.h"
+#include "gfx/backend.h"
 #include "gfx/gfx.h"
 #include "platform/platform.h"
 
@@ -21,6 +22,7 @@ void game_init();  // game.lua Game:init + set_globals + init_window
 
 namespace {
 double dt_smooth = 1.0 / 100;
+int clocks_low_percent();
 
 // Performance overlay (SELECT toggles it) and a periodic log line, in the dev build only (SELECT is
 // the game's 'back' button).
@@ -213,11 +215,75 @@ void trail_frame(double dt) {
     if (heartbeat >= 60) {
         int ram, cdram;
         platform::free_memory_mb(ram, cdram);
-        platform::log("[%.1f s] alive: %.1f fps | %s | free MB ram %d cdram %d", t, beat_frames / beat_time, state_name(G.STATE), ram, cdram);
+        platform::log("[%.1f s] alive: %.1f fps | %s | clocks low %d%% | free MB ram %d cdram %d", t, beat_frames / beat_time,
+                      state_name(G.STATE), clocks_low_percent(), ram, cdram);
         heartbeat = beat_time = 0;
         beat_frames = 0;
     }
 }
+
+// Automatic clocks (SETTINGS.vl_auto_clocks, on by default): the maximum clocks only when a frame
+// needs them. Each frame's CPU time (without the waits for the GPU and the display) and estimated GPU
+// shading time (gfx::gpu_estimate_ms, measured at 222 MHz) tell whether the low clocks would still
+// make 60 fps; after kCalm seconds of frames with room to spare the clocks go low, and a late frame or
+// a heavy one at the low clocks brings them back up at once. Less heat and battery in menus, the shop,
+// the blind select and quiet hands; the busy moments keep the full speed.
+namespace clocks {
+constexpr double kCpuRatio = 444.0 / 333, kGpuRatio = 222.0 / 166;
+// ms of a 16.7 ms frame each may take at the low clocks: the CPU's work and the GPU's (they overlap,
+// the GPU draws the previous frame meanwhile) before going low, and the heavy frame that brings the
+// high clocks back
+constexpr double kCpuLow = 10.5, kGpuLow = 13.0;
+constexpr double kCpuHigh = 13.5, kGpuHigh = 15.0;
+constexpr double kCalm = 2.0;        // s of room to spare before going low
+bool high = true;
+double calm = 0, late_t = -10, low_time = 0, all_time = 0, changed_t = -10;
+int changes_logged = 0;
+
+void set(bool h, const char *why, double cpu, double gpu) {
+    if (h == high) return;
+    high = h;
+    platform::set_clocks(h);
+    calm = 0;
+    changed_t = G.TIMERS.UPTIME;
+    late_t = -10;
+    if (changes_logged < 40) {
+        changes_logged++;
+        platform::log("[%.1f s] clocks %s (%s: cpu %.1f ms, gpu est %.1f ms)", G.TIMERS.UPTIME, h ? "high" : "low", why, cpu, gpu);
+    }
+}
+
+// dt: the frame's length; cpu: its CPU work in ms at the current clocks
+void frame(double dt, double cpu) {
+    const bool on = !G.SETTINGS || G.SETTINGS->get(Value("vl_auto_clocks")).truthy();
+    all_time += dt;
+    if (!high) low_time += dt;
+    if (!on) {
+        set(true, "auto off", cpu, 0);
+        return;
+    }
+    const gfx::FrameStats &fs = gfx::last_frame_stats();
+    double gpu = 0;  // at the high GPU clock
+    for (int i = 0; i < (int)gfx::ShaderId::Count; i++) gpu += gfx::gpu_estimate_ms(fs, i);
+    const double now = G.TIMERS.UPTIME;
+    if (high) {
+        const bool room = cpu * kCpuRatio < kCpuLow && gpu * kGpuRatio < kGpuLow && dt < 0.0175 && gfx::g_wait_gpu_ms < 1;
+        calm = room ? calm + dt : 0;
+        if (calm >= kCalm) set(false, "room to spare", cpu * kCpuRatio, gpu * kGpuRatio);
+    } else {
+        const double gpu_low = gpu * kGpuRatio;
+        if (cpu > kCpuHigh || gpu_low > kGpuHigh) {
+            set(true, "heavy frame", cpu, gpu_low);
+        } else if (dt > 0.0185 && now - changed_t > 0.5) {  // a missed vblank (not the switch's own): two within a second bring the clocks up
+            if (now - late_t < 1) set(true, "late frames", cpu, gpu_low);
+            late_t = now;
+        }
+    }
+}
+}  // namespace clocks
+
+// The share of the time spent at the low clocks (for the log's heartbeat), 0..100
+int clocks_low_percent() { return clocks::all_time > 0 ? (int)(100 * clocks::low_time / clocks::all_time) : 0; }
 
 void perf_frame(double dt, uint32_t buttons) {
     trail_frame(dt);
@@ -308,6 +374,8 @@ double game_frame(double dt) {
     gfx::end_frame();
     last_submit = (time_now() - t3) * 1000;
     last_input = input_now;
+    // the frame's CPU work: everything but the waits for the GPU (an arena still drawing) and the display
+    clocks::frame(dt, std::max(0.0, input_now + upd_now + draw_now + last_submit - gfx::g_wait_gpu_ms - gfx::g_wait_queue_ms));
     dev::frame_end({dt, input_now, upd_now, draw_now, last_submit});
     return dt_smooth;
 }

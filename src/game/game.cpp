@@ -310,6 +310,7 @@ void Globals::start_up() {
     SETTINGS->set("version", Value(VERSION));
     if (!SETTINGS->get(K("profile")).truthy()) SETTINGS->set("profile", 1);
     if (SETTINGS->get(K("vl_large_menus")).is_nil()) SETTINGS->set("vl_large_menus", true);  // Vitalatro option
+    if (SETTINGS->get(K("vl_auto_clocks")).is_nil()) SETTINGS->set("vl_auto_clocks", true);  // Vitalatro option (game/run.cpp)
     SETTINGS->set("paused", Value());
 
     Value proto = C->get(SETTINGS->get(K("colourblind_option")).truthy() ? "SO_2" : "SO_1");

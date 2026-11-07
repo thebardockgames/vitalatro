@@ -66,11 +66,8 @@ void init() {
     sceIoMkdir("ux0:data", 0777);
     sceIoMkdir("ux0:data/Vitalatro", 0777);
     log_start();
-    // Max clocks: the A9 cores at 444 MHz, GPU at 222 MHz.
-    scePowerSetArmClockFrequency(444);
-    scePowerSetBusClockFrequency(222);
-    scePowerSetGpuClockFrequency(222);
-    scePowerSetGpuXbarClockFrequency(166);
+    // max clocks while loading (game/run.cpp lowers them when the game does not need them)
+    set_clocks(true);
     log("clocks: arm %d bus %d gpu %d xbar %d", scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(),
         scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
@@ -350,6 +347,13 @@ std::string system_version() {
     v.size = sizeof v;
     if (sceKernelGetSystemSwVersion(&v) < 0) return "?";
     return std::string(v.versionString, strnlen(v.versionString, sizeof v.versionString));
+}
+
+void set_clocks(bool high) {
+    scePowerSetArmClockFrequency(high ? 444 : 333);
+    scePowerSetBusClockFrequency(high ? 222 : 166);
+    scePowerSetGpuClockFrequency(high ? 222 : 166);
+    scePowerSetGpuXbarClockFrequency(high ? 166 : 111);
 }
 
 void free_memory_mb(int &user, int &cdram) {

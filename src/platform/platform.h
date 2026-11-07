@@ -73,6 +73,10 @@ bool net_init();               // false when there is no network
 std::string local_ip();        // "" when unknown
 std::string system_version();  // the firmware ("3.65"), for the log's session header
 
+// The Vita's clocks: high = CPU 444 / bus 222 / GPU 222 / xbar 166 MHz (the maximum), low = 333 / 166 /
+// 166 / 111 (the system's usual). The game picks them every frame (game/run.cpp clocks_frame). PC: nothing.
+void set_clocks(bool high);
+
 // Trophies (Vita, NoTrpDrm + the VPK's trophy pack): trophies_frame() drives their start-up once per
 // frame (the system's setup dialog); trophy_unlock(id) unlocks one (BAL_nn = nn; 0 is the platinum, the system awards it), queued until they
 // are ready. No pack or no plugin: nothing happens. PC: unlocks are only logged.

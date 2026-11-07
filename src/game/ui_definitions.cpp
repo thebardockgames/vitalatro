@@ -535,7 +535,10 @@ TableRef settings_tab(const Value &tab) {
         // the rear touchpad's swipes sort the hand (game/input.cpp), off by default
         Value rear = Value(create_toggle(vl::T({{"label", es ? "Panel trasero: ordenar mano" : "Rear touchpad: sort hand"},
                                                 {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_rear_touch"}})));
-        return root(A({shadows, smoothing, crt, large, rear}));
+        // automatic clocks (game/run.cpp): the maximum only when needed, less heat; on by default
+        Value autoclk = Value(create_toggle(vl::T({{"label", es ? "Reloj automático (menos calor)" : "Auto clocks (less heat)"},
+                                                   {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_auto_clocks"}})));
+        return root(A({shadows, smoothing, crt, large, rear, autoclk}));
     }
     // (the Video tab is never offered: G.F_VIDEO_SETTINGS is off on the Vita)
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}, {"minh", 5}, {"minw", 5}}), A({})).table());
