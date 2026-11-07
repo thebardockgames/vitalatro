@@ -38,6 +38,28 @@ Value gget(const char *k) { return G.G_TABLE->get(Value(intern(k))); }
 void gset(const char *k, const Value &v) { G.G_TABLE->set(k, v); }
 int viewed_stake() { return gget("viewed_stake").truthy() ? (int)gget("viewed_stake").num() : 1; }
 Back *viewed_back() { return G.GAME->get(K("viewed_back")).as<Back>(); }
+// Vitalatro: with large menus the run setup's New Run and Continue tabs (deck, its text, stake) are
+// drawn this much larger, filling the panel's width (the original's leave it half empty; New Run's
+// arrows leave less room)
+double setup_k() {
+    if (!G.large_menus()) return 1;
+    const std::string t = G.SETTINGS->get(K("current_setup")).to_string();
+    return t == "Continue" ? 1.35 : t == "New Run" ? 1.2 : 1;
+}
+// the factor a RUN_SETUP_check_* element was built with (config.vl_k; the deck viewer has none)
+double elem_k(UIElement *e) {
+    const Value v = e->config->get(K("vl_k"));
+    return v.is_num() ? v.num() : 1;
+}
+// multiplies every text scale in a UI node tree by f
+void scale_texts(const Value &n, double f) {
+    if (!n.is_table()) return;
+    const Value cfg = n.get(K("config"));
+    if (cfg.is_table() && cfg.get(K("scale")).is_num()) cfg.table()->set("scale", cfg.get(K("scale")).num() * f);
+    const Value kids = n.get(K("nodes"));
+    if (kids.is_table())
+        for (int i = 1; i <= kids.table()->len(); i++) scale_texts(kids.table()->get(i), f);
+}
 Value viewed_center() { return viewed_back() ? viewed_back()->effect->get(K("center")) : Value(); }
 int max_stake_of_viewed() {
     int m = get_deck_win_stake(fld(viewed_center(), "key"));
@@ -164,12 +186,17 @@ Value stake_description(int stake) {
     TableRef ret = new_table();
     if (sc.truthy()) localize(vl::T({{"type", "descriptions"}, {"key", fld(sc, "key")}, {"set", fld(sc, "set")}, {"nodes", Value(ret)}}));
     TableRef desc_t = new_table();
-    for (int k = 1; k <= ret->len(); k++) desc_t->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 5.3}}), TableRef(ret->get(k).table())));
+    const double k = setup_k();
+    for (int i = 1; i <= ret->len(); i++) {
+        Value row = node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 5.3 * k}}), TableRef(ret->get(i).table()));
+        if (k != 1) scale_texts(row, k);
+        desc_t->push(row);
+    }
     return node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"r", 0.1}, {"colour", col("L_BLACK")}}),
                 A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
                         A({node(UIT_T, vl::T({{"text", localize(vl::T({{"type", "name_text"}, {"key", fld(sc, "key")}, {"set", fld(sc, "set")}}))},
-                                              {"scale", 0.35}, {"colour", col("WHITE")}}))})),
-                   node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}, {"colour", col("WHITE")}, {"r", 0.1}, {"minh", 1}, {"minw", 5.5}}), desc_t)}));
+                                              {"scale", 0.35 * k}, {"colour", col("WHITE")}}))})),
+                   node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}, {"colour", col("WHITE")}, {"r", 0.1}, {"minh", 1 * k}, {"minw", 5.5 * k}}), desc_t)}));
 }
 
 // G.UIDEF.viewed_stake_option()
@@ -177,10 +204,11 @@ TableRef viewed_stake_option() {
     gset("viewed_stake", (double)std::min(max_stake_of_viewed() + 1, viewed_stake()));
     // (the original's `_type ~= 'Continue'` reads an undefined global: always true)
     memory()->set("stake", (double)viewed_stake());
-    Sprite *stake_sprite = get_stake_sprite(viewed_stake(), 1);
+    const double k = setup_k();
+    Sprite *stake_sprite = get_stake_sprite(viewed_stake(), (float)k);
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}}),
                          A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0}}),
-                                 A({node(UIT_T, vl::T({{"text", localize("k_stake")}, {"scale", 0.4}, {"colour", col("L_BLACK")}, {"vert", true}}))})),
+                                 A({node(UIT_T, vl::T({{"text", localize("k_stake")}, {"scale", 0.4 * k}, {"colour", col("L_BLACK")}, {"vert", true}}))})),
                             node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}}),
                                  A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0}}),
                                          A({node(UIT_O, vl::T({{"colour", col("BLUE")}, {"object", obj(stake_sprite)}, {"hover", true}, {"can_collide", false}}))})),
@@ -190,14 +218,15 @@ TableRef viewed_stake_option() {
 
 // G.UIDEF.stake_option(_type)
 TableRef stake_option(const std::string &type) {
-    Value middle = node(UIT_R, vl::T({{"align", "cm"}, {"minh", 1.7}, {"minw", 7.3}}),
+    const double k = type == "Continue" ? 1 : setup_k();  // (Continue: no arrows, the panel's width is enough)
+    Value middle = node(UIT_R, vl::T({{"align", "cm"}, {"minh", 1.7}, {"minw", 7.3 * k}}),
                         A({node(UIT_O, vl::T({{"func", "RUN_SETUP_check_stake2"}, {"object", obj(new Moveable(0, 0, 0, 0))}}))}));
     TableRef options = new_table();
     for (int i = 1; i <= std::min(max_stake_of_viewed() + 1, 8); i++) options->push(Value((double)i));
     Value content = type == "Continue" ? middle
                                         : Value(create_option_cycle(vl::T({{"options", Value(options)}, {"opt_callback", "change_stake"}, {"current_option", (double)viewed_stake()},
-                                                                           {"colour", col("RED")}, {"w", 6}, {"mid", middle}})));
-    return TableRef(node(UIT_ROOT, vl::T({{"align", "tm"}, {"colour", col("CLEAR")}, {"minh", 2.03}, {"minw", 8.3}}), A({content})).table());
+                                                                           {"colour", col("RED")}, {"w", 6 * k}, {"mid", middle}})));
+    return TableRef(node(UIT_ROOT, vl::T({{"align", "tm"}, {"colour", col("CLEAR")}, {"minh", 2.03}, {"minw", 8.3 * k}}), A({content})).table());
 }
 
 // G.FUNCS.can_continue(e): a saved run of this version (sets G.SAVED_GAME); e (when given) turns
@@ -255,10 +284,12 @@ TableRef run_setup_option(const std::string &type) {
     }
 
     // the deck preview: 10 face-down cards in a thin deck
-    CardArea *area = new CardArea(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, G.CARD_W, G.CARD_H,
+    const double k = setup_k();  // (current_setup is set above)
+    const float cw = G.CARD_W * (float)k, ch = G.CARD_H * (float)k;
+    CardArea *area = new CardArea(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, cw, ch,
                                   vl::T({{"card_limit", 5}, {"type", "deck"}, {"highlight_limit", 0}, {"deck_height", 0.75}, {"thin_draw", 1}}));
     for (int i = 1; i <= 10; i++) {
-        Card *card = new Card(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, G.CARD_W, G.CARD_H, pseudorandom_element(Value(G.P_CARDS)),
+        Card *card = new Card(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, cw, ch, pseudorandom_element(Value(G.P_CARDS)),
                               G.P_CENTERS->get(K("c_base")), vl::T({{"playing_card", i}, {"viewed_back", true}}));
         card->sprite_facing = "back";
         card->facing = "back";
@@ -276,12 +307,13 @@ TableRef run_setup_option(const std::string &type) {
         ordered_names->push(fld(backs->get(k), "name"));
         if (fld(backs->get(k), "name").equals(viewed_back()->name)) viewed_deck = k;
     }
-    const double lwidth = 1.4, rwidth = 1.8, scale = 0.39;
+    // (large: the stats a bit larger again, the white box has room for them)
+    const double sk = k > 1 ? 1.15 : 1, lwidth = 1.4 * k * sk, rwidth = 1.8 * k, scale = 0.39 * k * sk;
     gset("setup_seed", "");
 
-    auto back_name_slot = [] {
-        return node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"minw", 4}, {"maxw", 4}, {"minh", 0.6}}),
-                    A({node(UIT_O, vl::T({{"func", "RUN_SETUP_check_back_name"}, {"object", obj(new Moveable(0, 0, 0, 0))}}))}));
+    auto back_name_slot = [k] {
+        return node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"minw", 4 * k}, {"maxw", 4 * k}, {"minh", 0.6 * k}}),
+                    A({node(UIT_O, vl::T({{"func", "RUN_SETUP_check_back_name"}, {"vl_k", k}, {"object", obj(new Moveable(0, 0, 0, 0))}}))}));
     };
     auto stake_column = [&] {
         return node(UIT_C, vl::T({{"align", "cm"}}),
@@ -310,25 +342,28 @@ TableRef run_setup_option(const std::string &type) {
                    A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 3.3}, {"minw", 6.8}}),
                            A({node(UIT_C, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"padding", 0.15}, {"r", 0.1}, {"emboss", 0.05}}),
                                    A({node(UIT_C, vl::T({{"align", "cm"}}), A({node(UIT_R, vl::T({{"align", "cm"}, {"shadow", false}}), A({node(UIT_O, vl::T({{"object", obj(area)}}))}))})),
-                                      node(UIT_C, vl::T({{"align", "cm"}, {"minw", 4}, {"maxw", 4}, {"minh", 1.7}, {"r", 0.1}, {"colour", col("L_BLACK")}, {"padding", 0.1}}),
+                                      node(UIT_C, vl::T({{"align", "cm"}, {"minw", 4 * k}, {"maxw", 4 * k}, {"minh", 1.7 * k}, {"r", 0.1}, {"colour", col("L_BLACK")}, {"padding", 0.1}}),
                                            A({back_name_slot(),
-                                              node(UIT_R, vl::T({{"align", "cm"}, {"colour", col("WHITE")}, {"padding", 0.03}, {"minh", 1.75}, {"r", 0.1}}), stats)})),
+                                              node(UIT_R, vl::T({{"align", "cm"}, {"colour", col("WHITE")}, {"padding", 0.03}, {"minh", 1.75 * k}, {"minw", 3.9 * k}, {"r", 0.1}}), stats)})),
                                       stake_column()}))}))}));
     } else {
+        TableRef back_ui = viewed_back()->generate_UI();
+        if (k != 1) scale_texts(Value(back_ui), k);
         Value mid = node(
-            UIT_R, vl::T({{"align", "cm"}, {"minh", 3.3}, {"minw", 5}}),
+            UIT_R, vl::T({{"align", "cm"}, {"minh", 3.3 * k}, {"minw", 5 * k}}),
             A({node(UIT_C, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"padding", 0.15}, {"r", 0.1}, {"emboss", 0.05}}),
                     A({node(UIT_C, vl::T({{"align", "cm"}}), A({node(UIT_R, vl::T({{"align", "cm"}, {"shadow", false}}), A({node(UIT_O, vl::T({{"object", obj(area)}}))}))})),
-                       node(UIT_C, vl::T({{"align", "cm"}, {"minh", 1.7}, {"r", 0.1}, {"colour", col("L_BLACK")}, {"padding", 0.1}}),
+                       node(UIT_C, vl::T({{"align", "cm"}, {"minh", 1.7 * k}, {"r", 0.1}, {"colour", col("L_BLACK")}, {"padding", 0.1}}),
                             A({back_name_slot(),
-                               node(UIT_R, vl::T({{"align", "cm"}, {"colour", col("WHITE")}, {"minh", 1.7}, {"r", 0.1}}),
+                               node(UIT_R, vl::T({{"align", "cm"}, {"colour", col("WHITE")}, {"minh", 1.7 * k}, {"r", 0.1}}),
                                     A({node(UIT_O, vl::T({{"id", Value(viewed_back()->name)},
                                                           {"func", "RUN_SETUP_check_back"},
-                                                          {"object", obj(new UIBox(viewed_back()->generate_UI(), vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}})))}}))}))})),
+                                                          {"vl_k", k},
+                                                          {"object", obj(new UIBox(back_ui, vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}})))}}))}))})),
                        stake_column()}))}));
         top = node(UIT_R, vl::T({{"align", "cm"}, {"minh", 3.8}}),
                    A({Value(create_option_cycle(vl::T({{"options", Value(ordered_names)}, {"opt_callback", "change_viewed_back"}, {"current_option", (double)viewed_deck},
-                                                       {"colour", col("RED")}, {"w", 3.5}, {"mid", mid}})))}));
+                                                       {"colour", col("RED")}, {"w", 3.5 * k}, {"mid", mid}})))}));
     }
     Value stake_slot = node(UIT_O, vl::T({{"func", "RUN_SETUP_check_stake"}, {"insta_func", true}, {"object", obj(new Moveable(0, 0, 0, 0))}}));
     Value stake_row = type == "Continue" ? node(UIT_R, vl::T({{"align", "cm"}, {"minh", 2.2}, {"minw", 5}}),
@@ -336,12 +371,12 @@ TableRef run_setup_option(const std::string &type) {
                                          : node(UIT_R, vl::T({{"align", "cm"}, {"minh", 2.2}, {"minw", 6.8}}), A({stake_slot}));
     TableRef seed_col = new_table();
     if (type == "New Run")
-        seed_col->push(Value(create_toggle(vl::T({{"col", true}, {"label", localize("k_seeded_run")}, {"label_scale", 0.25}, {"w", 0}, {"scale", 0.7},
+        seed_col->push(Value(create_toggle(vl::T({{"col", true}, {"label", localize("k_seeded_run")}, {"label_scale", 0.25 * k}, {"w", 0}, {"scale", 0.7 * k},
                                                   {"ref_table", Value(G.G_TABLE)}, {"ref_value", "run_setup_seed"}}))));
     return TableRef(
         node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}, {"minh", 6.6}, {"minw", 6}}),
              A({top, node(UIT_R, vl::T({{"align", "cm"}}), A({stake_row})),
-                node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minh", 0.9}}),
+                node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minh", k > 1 ? 0.3 : 0.9}}),
                      A({node(UIT_O, vl::T({{"align", "cm"}, {"func", "toggle_seeded_run"}, {"object", obj(new Moveable(0, 0, 0, 0))}}), new_table())})),
                 node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
                      A({node(UIT_C, vl::T({{"align", "cm"}, {"minw", 2.4}, {"id", "run_setup_seed"}}), seed_col),
@@ -453,13 +488,16 @@ void register_run_setup_callbacks() {
     };
     F["RUN_SETUP_check_back"] = [](UIElement *e) {
         if (e->config->get(K("id")).equals(viewed_back()->name)) return;
-        replace_object(e, viewed_back()->generate_UI(), "cm");
+        TableRef ui = viewed_back()->generate_UI();
+        if (elem_k(e) != 1) scale_texts(Value(ui), elem_k(e));
+        replace_object(e, ui, "cm");
         e->config->set("id", Value(viewed_back()->name));
     };
     F["RUN_SETUP_check_back_name"] = [](UIElement *e) {
         if (!e->config->get(K("object")).truthy() || e->config->get(K("id")).equals(viewed_back()->name)) return;
-        auto *dt = new DynaText(vl::T({{"string", viewed_back()->get_name()}, {"maxw", 4}, {"colours", Value(A({col("WHITE")}))}, {"shadow", true}, {"bump", true},
-                                       {"scale", 0.5}, {"pop_in", 0}, {"silent", true}}));
+        const double k = elem_k(e);
+        auto *dt = new DynaText(vl::T({{"string", viewed_back()->get_name()}, {"maxw", 4 * k}, {"colours", Value(A({col("WHITE")}))}, {"shadow", true}, {"bump", true},
+                                       {"scale", 0.5 * k}, {"pop_in", 0}, {"silent", true}}));
         replace_object(e,
                        TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}}),
                                      A({node(UIT_O, vl::T({{"id", Value(viewed_back()->name)}, {"func", "RUN_SETUP_check_back_name"}, {"object", obj(dt)}}))}))
