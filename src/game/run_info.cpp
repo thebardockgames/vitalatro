@@ -64,9 +64,10 @@ Value tally_sprite(int x, int y, const Value &value_in, const Value &tooltip) {
     ts->states.hover.can = false;
     ts->states.collide.can = false;
     Value tip = Value(vl::T({{"text", tooltip}}));
-    Value val_node = value.is_table() ? node(UIT_O, vl::T({{"object", obj(new DynaText(vl::T({{"string", value}, {"colours", Value(A({col("RED")}))}, {"scale", 0.4},
+    const double vk = G.vita_menus() ? 1.3 : 1;  // (Vitalatro, Vita menus: the counts larger)
+    Value val_node = value.is_table() ? node(UIT_O, vl::T({{"object", obj(new DynaText(vl::T({{"string", value}, {"colours", Value(A({col("RED")}))}, {"scale", 0.4 * vk},
                                                                                                 {"silent", true}, {"shadow", true}, {"pop_in_rate", 10}, {"pop_delay", 4}})))}}))
-                                      : node(UIT_T, vl::T({{"text", value.truthy() ? value : Value("NIL")}, {"colour", text_colour}, {"scale", 0.4}, {"lang", en()}, {"shadow", true}}));
+                                      : node(UIT_T, vl::T({{"text", value.truthy() ? value : Value("NIL")}, {"colour", text_colour}, {"scale", 0.4 * vk}, {"lang", en()}, {"shadow", true}}));
     return node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.07}, {"force_focus", true}, {"focus_args", Value(vl::T({{"type", "tally_sprite"}}))}, {"tooltip", tip}}),
                 A({node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.04}, {"emboss", 0.05}, {"colour", col("JOKER_GREY")}}),
                         A({node(UIT_O, vl::T({{"w", 0.5}, {"h", 0.5}, {"can_collide", false}, {"object", obj(ts)}, {"tooltip", tip}}))})),
@@ -178,12 +179,12 @@ TableRef view_deck(bool unplayed_only) {
                                                                                                           {"rotate", true}, {"shadow", true},
                                                                                                           {"scale", 0.6 - bname.size() * 0.01}})))}}))})),
                                            node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.1}, {"minw", 2.5}, {"minh", 1.3}, {"colour", col("WHITE")}, {"emboss", 0.05}}),
-                                                A({node(UIT_O, vl::T({{"object", obj(new UIBox(back->generate_UI(Value(), 0.7, 0.5),
+                                                A({node(UIT_O, vl::T({{"object", obj(new UIBox(back->generate_UI(Value(), G.vita_menus() ? 0.9 : 0.7, 0.5),
                                                                                                vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}})))}}))}))})),
                                    node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"outline_colour", col("L_BLACK")}, {"line_emboss", 0.05}, {"outline", 1.5}}),
                                         A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.05}, {"padding", 0.07}}),
                                                 A({node(UIT_O, vl::T({{"object", obj(new DynaText(vl::T({{"string", Value(base_parts)}, {"colours", Value(A({col("RED")}))},
-                                                                                                          {"silent", true}, {"scale", 0.4}, {"pop_in_rate", 10},
+                                                                                                          {"silent", true}, {"scale", G.vita_menus() ? 0.5 : 0.4}, {"pop_in_rate", 10},
                                                                                                           {"pop_delay", 4}})))}}))})),
                                            node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.05}, {"padding", 0.1}}),
                                                 A({tally(1, 0, ace, mod_ace, Value(A({localize("k_aces")}))), tally(2, 0, face, mod_face, Value(A({localize("k_face_cards")}))),

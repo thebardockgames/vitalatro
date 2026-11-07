@@ -2015,7 +2015,7 @@ void Globals::draw() {
     const bool large_popups = !popups_plain && this->large_menus();
     I.POPUP.each([&](Node *v) {
         if (overlay_zoom.on && in_overlay(v)) draw_zoomed(v);
-        else if (large_popups && !in_overlay(v)) draw_popup_large(v);
+        else if (large_popups && !in_overlay(v)) draw_popup_large(v, vita_menus() ? 1.9f : 1.5f);  // (Vita menus: larger still)
         else draw_node(v);
     });
     if (achievement_notification) draw_node(achievement_notification.get());

@@ -345,7 +345,7 @@ TableRef create_UIBox_blind_tag(const char *blind_choice, bool run_info) {
 
 TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
     // Vitalatro, Vita menus: the columns wider and their small texts larger (not in the run info tab)
-    const double vk = G.vita_menus() && !run_info ? 1.25 : 1, vw = G.vita_menus() && !run_info ? 1.15 : 1;
+    const double vk = G.vita_menus() ? 1.25 : 1, vw = G.vita_menus() ? 1.15 : 1;
     if (!gv("blind_on_deck").truthy()) G.GAME->set("blind_on_deck", "Small");
     Table *rr = gv("round_resets").table();
     if (!run_info) rr->get(K("blind_states")).table()->set(gv("blind_on_deck"), "Select");
@@ -538,7 +538,8 @@ TableRef create_UIBox_blind_select() {
 }
 
 TableRef create_UIBox_buttons() {
-    const double text_scale = 0.45, button_height = 1.3;
+    // (Vitalatro, Vita menus: the buttons' texts larger, the sort buttons most)
+    const double text_scale = G.vita_menus() ? 0.55 : 0.45, button_height = 1.3, sk = G.vita_menus() ? 1.15 : 1;
     Value play_button = node(UIT_C, vl::T({{"id", "play_button"}, {"align", "tm"}, {"minw", 2.5}, {"padding", 0.3}, {"r", 0.1}, {"hover", true}, {"colour", col("BLUE")},
                                           {"button", "play_cards_from_highlighted"}, {"one_press", true}, {"shadow", true}, {"func", "can_play"}}),
                              A({node(UIT_R, vl::T({{"align", "bcm"}, {"padding", 0}}),
@@ -551,7 +552,7 @@ TableRef create_UIBox_buttons() {
                                                               {"focus_args", Value(vl::T({{"button", "y"}, {"orientation", "bm"}}))}, {"func", "set_button_pip"}}))}))}));
     auto sort_btn = [&](const char *key, const char *button) {
         return node(UIT_C, vl::T({{"align", "cm"}, {"minh", 0.7}, {"minw", 0.9}, {"padding", 0.1}, {"r", 0.1}, {"hover", true}, {"colour", col("ORANGE")}, {"button", button}, {"shadow", true}}),
-                    A({text(localize(key), text_scale * 0.7, ui_col("TEXT_LIGHT"), false)}));
+                    A({text(localize(key), text_scale * 0.7 * sk, ui_col("TEXT_LIGHT"), false)}));
     };
     const bool swap = G.SETTINGS->get(K("play_button_pos")).num() == 1;
     return TableRef(node(

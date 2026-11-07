@@ -638,6 +638,7 @@ TableRef create_UIBox_your_collection_blinds(const char *exit) {
 
     const double furthest = fld(fld(Value(profile()), "high_scores"), "furthest_ante").get(K("amt")).num();
     TableRef ante_amounts = new_table();
+    const double ts = G.vita_menus() ? 0.5 : 0.4;  // (Vitalatro, Vita menus: the table's numbers larger)
     for (int i = 1; i <= (int)std::min(16.0, std::max(16.0, furthest)); i++) {
         const double spacing = 1 - std::min(20.0, std::max(15.0, furthest)) * 0.06;
         if (spacing > 0 && i > 1) ante_amounts->push(node(UIT_R, vl::T({{"minh", spacing}}), new_table()));
@@ -646,11 +647,11 @@ TableRef create_UIBox_your_collection_blinds(const char *exit) {
         ante_amounts->push(node(
             UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}}),
             A({node(UIT_C, vl::T({{"align", "cm"}, {"minw", 0.7}}),
-                    A({node(UIT_T, vl::T({{"text", Value((double)i)}, {"scale", 0.4}, {"colour", col("FILTER")}, {"shadow", true}}))})),
+                    A({node(UIT_T, vl::T({{"text", Value((double)i)}, {"scale", ts}, {"colour", col("FILTER")}, {"shadow", true}}))})),
                node(UIT_C, vl::T({{"align", "cr"}, {"minw", 2.8}}),
                     A({node(UIT_O, vl::T({{"object", Value((Object *)blind_chip)}})), node(UIT_C, vl::T({{"align", "cm"}, {"minw", 0.03}, {"minh", 0.01}}), new_table()),
                        node(UIT_T, vl::T({{"text", Value(number_format(Value(get_blind_amount(i))))},
-                                          {"scale", 0.4},
+                                          {"scale", ts},
                                           {"colour", i <= furthest ? col("RED") : col("JOKER_GREY")},
                                           {"shadow", true}}))}))})));
     }

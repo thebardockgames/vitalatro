@@ -1277,7 +1277,7 @@ void add_round_eval_row(const TableRef &config) {
     UIBox *re = round_eval();
     const double width = re->T->w - 0.51;
     const double num_dollars = config->get(K("dollars")).is_num() ? config->get(K("dollars")).num() : 1;
-    const double scale = 0.9;
+    const double scale = G.vita_menus() ? 1.15 : 0.9;  // (Vitalatro, Vita menus: the rows' texts larger)
     const std::string name(config->get(K("name")).str());
     const bool bonus = config->get(K("bonus")).truthy();
     const double pitch = config->get(K("pitch")).is_num() ? config->get(K("pitch")).num() : 1;

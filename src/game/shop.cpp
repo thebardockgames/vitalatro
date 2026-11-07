@@ -269,21 +269,23 @@ TableRef shop_definition() {
         return true;
     }));
 
-    auto text = [](const Value &t, double scale) { return nd(UIT_T, vl::T({{"text", t}, {"scale", scale}, {"colour", G.colour("WHITE")}, {"shadow", true}})); };
+    // (Vitalatro, Vita menus: the two buttons' texts larger, as wide as the buttons)
+    const double vk = G.vita_menus() ? 1.3 : 1, bw = G.vita_menus() ? 2.5 : 1.3;
+    auto text = [vk](const Value &t, double scale) { return nd(UIT_T, vl::T({{"text", t}, {"scale", scale * vk}, {"colour", G.colour("WHITE")}, {"shadow", true}})); };
     Value next_round = nd(
         UIT_R,
         vl::T({{"id", "next_round_button"}, {"align", "cm"}, {"minw", 2.8}, {"minh", 1.5}, {"r", 0.15}, {"colour", colour("RED")}, {"one_press", true}, {"button", "toggle_shop"},
                {"hover", true}, {"shadow", true}}),
         list({nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.07}, {"focus_args", Value(vl::T({{"button", "y"}, {"orientation", "cr"}}))}, {"func", "set_button_pip"}}),
-                 list({nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1.3}}), list({text(localize("b_next_round_1"), 0.4)})),
-                       nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1.3}}), list({text(localize("b_next_round_2"), 0.4)}))}))}));
+                 list({nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", bw}}), list({text(localize("b_next_round_1"), 0.4)})),
+                       nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", bw}}), list({text(localize("b_next_round_2"), 0.4)}))}))}));
     Value reroll = nd(
         UIT_R,
         vl::T({{"align", "cm"}, {"minw", 2.8}, {"minh", 1.6}, {"r", 0.15}, {"colour", colour("GREEN")}, {"button", "reroll_shop"}, {"func", "can_reroll"}, {"hover", true},
                {"shadow", true}}),
         list({nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.07}, {"focus_args", Value(vl::T({{"button", "x"}, {"orientation", "cr"}}))}, {"func", "set_button_pip"}}),
-                 list({nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1.3}}), list({text(localize("k_reroll"), 0.4)})),
-                       nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1.3}, {"minw", 1}}),
+                 list({nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", bw}}), list({text(localize("k_reroll"), 0.4)})),
+                       nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", bw}, {"minw", 1}}),
                           list({text(localize("$"), 0.7),
                                 nd(UIT_T, vl::T({{"ref_table", gv("current_round")}, {"ref_value", "reroll_cost"}, {"scale", 0.75}, {"colour", colour("WHITE")},
                                                  {"shadow", true}}))}))}))}));
