@@ -96,7 +96,9 @@ void queue_unlock(int id) {
 void start() {
     // the title id ("VLTR00001"): the pack's folder is <title id>_00
     char title[256] = {0};
-    if (sceAppMgrAppParamGetString(0, 12, title, sizeof title) < 0 || !title[0]) {
+    const int tr = sceAppMgrAppParamGetString(0, 12, title, sizeof title);
+    if (tr < 0 || !title[0]) {
+        log("trophies: off (no title id, 0x%08X)", (unsigned)tr);
         g_state = State::Off;
         return;
     }
@@ -131,6 +133,7 @@ void start() {
     }
     gfx::set_system_dialog(true);
     g_state = State::Dialog;
+    log("trophies: setting up %s", title);
 }
 
 void finish_setup() {
@@ -138,14 +141,20 @@ void finish_setup() {
     gfx::set_system_dialog(false);
     int handle = -1;
     unsigned int count = 0;
-    if (sceNpTrophyCreateHandle(&handle) >= 0) {
-        sceNpTrophyGetTrophyUnlockState(g_ctx, handle, &g_unlocked, &count);
+    const int hr = sceNpTrophyCreateHandle(&handle);
+    int ur = 0;
+    if (hr >= 0) {
+        ur = sceNpTrophyGetTrophyUnlockState(g_ctx, handle, &g_unlocked, &count);
         sceNpTrophyDestroyHandle(handle);
     }
+    log("trophies: setup done (handle 0x%08X, unlock state 0x%08X)", (unsigned)hr, (unsigned)ur);
     sceKernelCreateLwMutex(&g_mutex, "vl_trophy", 0, 0, nullptr);
     g_sema = sceKernelCreateSema("vl_trophy", 0, 0, 1 << 20, nullptr);
-    SceUID t = sceKernelCreateThread("vl_trophy", unlock_thread, 0x10000100 + 40, 16 * 1024, 0, 0x20000 | 0x40000, nullptr);
-    if (g_sema < 0 || t < 0 || sceKernelStartThread(t, 0, nullptr) < 0) {
+    SceUID t = sceKernelCreateThread("vl_trophy", unlock_thread, 0x10000100, 16 * 1024, 0, 0, nullptr);
+    const int ts = t < 0 ? t : sceKernelStartThread(t, 0, nullptr);
+    if (g_sema < 0 || t < 0 || ts < 0) {
+        log("trophies: off (worker: sema 0x%08X thread 0x%08X start 0x%08X)", (unsigned)g_sema, (unsigned)t,
+            (unsigned)ts);
         g_state = State::Off;
         return;
     }
@@ -159,7 +168,13 @@ void finish_setup() {
 
 void trophies_frame() {
     if (g_state == State::NotStarted) start();
-    else if (g_state == State::Dialog && sceNpTrophySetupDialogGetStatus() == SCE_COMMON_DIALOG_STATUS_FINISHED) finish_setup();
+    else if (g_state == State::Dialog) {
+        static int last = -1;
+        const int st = sceNpTrophySetupDialogGetStatus();
+        if (st != last) log("trophies: setup dialog status %d", st);
+        last = st;
+        if (st == SCE_COMMON_DIALOG_STATUS_FINISHED) finish_setup();
+    }
 }
 
 void trophy_unlock(int id) {

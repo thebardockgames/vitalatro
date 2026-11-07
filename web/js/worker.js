@@ -74,8 +74,11 @@ function inspect(file) {
 }
 
 // Trophy icons (NoTrpDrm trophy pack): Balatro's achievement icons, BAL_01..BAL_31, fetched from
-// Steam's CDN while building (only these ids live here, not the images) and scaled to 240x240 PNG.
-// Any failure (offline, blocked, a browser without OffscreenCanvas) only leaves the trophies out.
+// Steam's CDN while building (only these ids live here, not the images) and scaled to 240x240 PNG;
+// the platinum's (the PlayStation version's, as Exophase serves it) too. Any failure (offline,
+// blocked, a browser without OffscreenCanvas) only leaves the trophies out; without the platinum
+// icon the builder draws one.
+var TROPHY_PLATINUM = 'https://m.exophase.com/psn/awards/l/8jj0347b.png';
 var TROPHY_CDN = 'https://shared.fastly.steamstatic.com/community_assets/images/apps/2379780/';
 var TROPHY_ICONS = [
   '8cddd631acb7f6438c486c05311743c81bb6c87c', '6c56b680fef6cfc0b791b97373e811c1a5ff1d37', '4a2956c85b5372509a57f8921918aee458058bdf',
@@ -90,8 +93,8 @@ var TROPHY_ICONS = [
   '0471d9277d26ba9f758ce01e6bab8f1687e81228', '9d3264dc164752ac2a7ada67cdabe33721ce42b0', '64787b53a89f5588b021d8198c94a657ba101c3e',
   '61e80b0eb403fed6e631bc7869c7f9d9839b80cb'];
 
-function trophyIcon(hash) {
-  return fetch(TROPHY_CDN + hash + '.jpg', { mode: 'cors' }).then(function (r) {
+function trophyIcon(url) {
+  return fetch(url, { mode: 'cors' }).then(function (r) {
     if (!r.ok) throw new Error('icon ' + r.status);
     return r.blob();
   }).then(function (b) {
@@ -109,10 +112,15 @@ function trophyIcon(hash) {
   });
 }
 
-// all 31 icons, or null
+// [platinum or null, BAL_01..BAL_31], or null without the 31
 function trophyIcons() {
   if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return Promise.resolve(null);
-  return Promise.all(TROPHY_ICONS.map(trophyIcon)).catch(function (e) {
+  var plat = trophyIcon(TROPHY_PLATINUM).catch(function (e) {
+    console.warn('platinum icon not fetched (drawn instead):', e && e.message);
+    return null;
+  });
+  var all = Promise.all(TROPHY_ICONS.map(function (h) { return trophyIcon(TROPHY_CDN + h + '.jpg'); }));
+  return Promise.all([plat, all]).then(function (r) { return [r[0]].concat(r[1]); }, function (e) {
     console.warn('trophies left out:', e && e.message);
     return null;
   });
@@ -129,7 +137,7 @@ function build(saves) {
     progress(0.9, 'Descargando la base de Vitalatro y los iconos de los trofeos');
     return Promise.all([getBase(), trophyIcons()]).then(function (r) {
       var base = r[0], icons = r[1];
-      if (icons) icons.forEach(function (png, i) { M._vlab_trophy_icon(i, copyIn(M, png), png.length); });
+      if (icons) icons.forEach(function (png, i) { if (png) M._vlab_trophy_icon(i, copyIn(M, png), png.length); });
       // the optional PC save (import/<n>/*.jkr, read by the game's "Import PC save")
       base = base.concat(saves || []);
       base.forEach(function (f) {

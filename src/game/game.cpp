@@ -1722,7 +1722,8 @@ void Globals::main_menu(std::string_view change_context) {
                      {"nodes", Value(A({Value(vl::T({{"n", (double)UIT_T},
                                                      // Vitalatro: + the build date (the generator page shows the latest)
                                                      {"config", Value(vl::T({{"text", Value(VERSION + " - VL " + vl_build_date)},
-                                                                             {"scale", 0.3},
+                                                                             // 0.3 in the original: unreadable on the Vita's screen
+                                                                             {"scale", 0.45},
                                                                              {"colour", fld(G.C->get(K("UI")), "TEXT_LIGHT")}}))}}))}))}}),
               vl::T({{"align", "tri"},
                      {"offset", Value(vl::T({{"x", 0}, {"y", 0}}))},

@@ -40,8 +40,8 @@
       step2: 'Make the VPK',
       build: 'Make VPK',
       download: 'Download Vitalatro.vpk',
-      trophies_note: 'Trophies: the VPK includes Balatro\'s 31 achievements as Vita trophies (their icons are ' +
-        'fetched from Steam while it is made). They need the <strong>NoTrpDrm</strong> plugin (firmware 3.60, 3.65, ' +
+      trophies_note: 'Trophies: the VPK includes Balatro\'s 31 achievements as Vita trophies, plus a platinum ' +
+        '(their icons are fetched from Steam and Exophase while it is made). They need the <strong>NoTrpDrm</strong> plugin (firmware 3.60, 3.65, ' +
         '3.67 or 3.68); without it the game works the same.',
       step3: 'Install it on your Vita',
       install: '<li>Your Vita needs <strong>HENkaku / Ensō</strong> and <strong>VitaShell</strong>.</li>' +
@@ -109,8 +109,8 @@
       step2: 'Genera el VPK',
       build: 'Generar VPK',
       download: 'Descargar Vitalatro.vpk',
-      trophies_note: 'Trofeos: el VPK incluye los 31 logros de Balatro como trofeos de la Vita (sus iconos se descargan ' +
-        'de Steam al generarlo). Necesitan el plugin <strong>NoTrpDrm</strong> (firmware 3.60, 3.65, 3.67 o 3.68); sin él ' +
+      trophies_note: 'Trofeos: el VPK incluye los 31 logros de Balatro como trofeos de la Vita, más un platino ' +
+        '(sus iconos se descargan de Steam y Exophase al generarlo). Necesitan el plugin <strong>NoTrpDrm</strong> (firmware 3.60, 3.65, 3.67 o 3.68); sin él ' +
         'el juego funciona igual.',
       step3: 'Instálalo en tu Vita',
       install: '<li>Tu Vita necesita <strong>HENkaku / Ensō</strong> y <strong>VitaShell</strong>.</li>' +

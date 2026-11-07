@@ -1,5 +1,5 @@
 // vl_asset_builder <Balatro.exe | .apk | extracted game dir> <out_dir> [--vpk <file> --base <dir>]
-//   [--trophy-icons <dir with TROP000.png..TROP030.png> [--npcommid VLTR00001_00]]
+//   [--trophy-icons <dir with TROP001.png..TROP031.png, TROP000.png the platinum (optional)> [--npcommid VLTR00001_00]]
 // Writes the generated files under out_dir (the same tree as build/assets_vita minus shaders,
 // plus sce_sys/), and optionally the whole VPK with the base package from <dir>
 // (eboot.bin, sce_sys/param.sfo, sce_sys/livearea/contents/template.xml, shaders/*.gxp).
@@ -58,10 +58,11 @@ int main(int argc, char **argv) {
         if (!trophy_icons.empty()) {
             // the NoTrpDrm trophy pack with these icons (the page fetches the same ones from Steam's CDN)
             std::vector<std::vector<uint8_t>> icons;
-            for (int t = 0; t < TROPHY_COUNT; t++) {
+            for (int t = 0; t <= TROPHY_COUNT; t++) {
                 char name[32];
                 std::snprintf(name, sizeof name, "TROP%03d.png", t);
                 std::ifstream s(fs::u8path(trophy_icons) / name, std::ios::binary);
+                if (!s && t == 0) { icons.push_back(make_trophy_platinum(*game)); continue; }  // drawn instead
                 if (!s) throw std::runtime_error(std::string("missing trophy icon ") + name);
                 icons.emplace_back(std::istreambuf_iterator<char>(s), std::istreambuf_iterator<char>());
             }

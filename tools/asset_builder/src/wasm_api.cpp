@@ -2,8 +2,9 @@
 //   vlab_open(ptr, size, name)  -> 0 / 1; vlab_info() is a JSON line about the file
 //   vlab_build()                -> 0 / 1 (vlab_info() has the error), progress via Module.onProgress
 //   vlab_base_add(path, ptr, size), vlab_make_vpk() -> 0 / 1; vlab_vpk_data()/vlab_vpk_size()
-//   vlab_trophy_icon(i, ptr, size): trophy i's icon (PNG 240x240, BAL_01 = 0); with all 31 the VPK
-//     gets the NoTrpDrm trophy pack (vlab_trophies() -> 1)
+//   vlab_trophy_icon(i, ptr, size): trophy i's icon (PNG 240x240: 0 the platinum, BAL_nn = nn); with
+//     the 31 achievements' icons the VPK gets the NoTrpDrm trophy pack (vlab_trophies() -> 1); a
+//     missing platinum icon is drawn here instead
 //   vlab_result_*: the built files one by one (for tests)
 //   vlab_close()
 #include <emscripten.h>
@@ -31,7 +32,7 @@ std::vector<OutFile> g_files, g_base;
 std::vector<uint8_t> g_vpk;
 std::string g_info;
 std::vector<std::vector<uint8_t>> g_trophy_icons;
-std::vector<uint8_t> g_trophy_icon0;
+std::vector<uint8_t> g_trophy_icon0, g_trophy_platinum;
 bool g_trophies = false;
 
 std::string json_str(const std::string &s) {
@@ -77,7 +78,8 @@ EMSCRIPTEN_KEEPALIVE int vlab_build() {
     if (!g_game) return 1;
     try {
         g_files = build_assets(*g_game, [](double f, const std::string &label) { js_progress(f, label.c_str()); });
-        g_trophy_icon0 = make_trophy_icon0(*g_game);  // (needs the game, released below)
+        g_trophy_icon0 = make_trophy_icon0(*g_game);  // (these need the game, released below)
+        g_trophy_platinum = make_trophy_platinum(*g_game);
     } catch (const std::exception &e) {
         g_info = "{\"ok\":false,\"error\":" + json_str(e.what()) + "}";
         return 1;
@@ -97,8 +99,8 @@ EMSCRIPTEN_KEEPALIVE void vlab_base_add(const char *path, uint8_t *data, size_t 
 }
 
 EMSCRIPTEN_KEEPALIVE void vlab_trophy_icon(int i, uint8_t *data, size_t size) {
-    if (g_trophy_icons.size() != size_t(TROPHY_COUNT)) g_trophy_icons.assign(TROPHY_COUNT, {});
-    if (i >= 0 && i < TROPHY_COUNT) g_trophy_icons[size_t(i)].assign(data, data + size);
+    if (g_trophy_icons.size() != size_t(TROPHY_COUNT + 1)) g_trophy_icons.assign(TROPHY_COUNT + 1, {});
+    if (i >= 0 && i <= TROPHY_COUNT) g_trophy_icons[size_t(i)].assign(data, data + size);
     std::free(data);
 }
 
@@ -108,9 +110,10 @@ EMSCRIPTEN_KEEPALIVE int vlab_make_vpk() {
     try {
         // the trophy pack, when the page brought every icon (else the VPK goes without trophies)
         g_trophies = false;
-        bool all = g_trophy_icons.size() == size_t(TROPHY_COUNT) && !g_trophy_icon0.empty();
-        for (const auto &ic : g_trophy_icons) all = all && !ic.empty();
+        bool all = g_trophy_icons.size() == size_t(TROPHY_COUNT + 1) && !g_trophy_icon0.empty();
+        for (int i = 1; all && i <= TROPHY_COUNT; i++) all = !g_trophy_icons[size_t(i)].empty();
         if (all) {
+            if (g_trophy_icons[0].empty()) g_trophy_icons[0] = g_trophy_platinum;
             g_files.push_back({trp_path(), make_trp(g_files, g_trophy_icons, g_trophy_icon0)});
             g_trophies = true;
         }
@@ -133,6 +136,7 @@ EMSCRIPTEN_KEEPALIVE void vlab_close() {
     g_base.clear();
     g_trophy_icons.clear();
     g_trophy_icon0.clear();
+    g_trophy_platinum.clear();
     std::vector<uint8_t>().swap(g_vpk);
 }
 

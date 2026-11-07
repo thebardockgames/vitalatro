@@ -15,5 +15,7 @@ void make_livearea(const Game &game, std::vector<OutFile> &out);
 
 // The trophy set's icon (ICON0.PNG of TROPHY.TRP, 320x176 PNG) in the startup gate's style.
 std::vector<uint8_t> make_trophy_icon0(const Game &game);
+// The platinum trophy's icon (240x240 PNG) when the page could not fetch it: our swirl + a Joker.
+std::vector<uint8_t> make_trophy_platinum(const Game &game);
 
 }  // namespace vlab

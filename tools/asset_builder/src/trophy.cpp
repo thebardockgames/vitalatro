@@ -25,13 +25,23 @@ const Ach ACHS[TROPHY_COUNT] = {
     {"astronomy", 3},    {"cartomancy", 3},       {"clairvoyance", 2}, {"extreme_couponer", 1},
     {"completionist", 1}, {"completionist_plus", 1}, {"completionist_plus_plus", 1}};
 
-// The game's languages -> the Vita's trophy language files (TROP_XX.SFM; TROP.SFM is English)
-struct Lang { const char *loc; const char *vita[2]; };
+// The game's languages -> the Vita's trophy language files (TROP_XX.SFM; TROP.SFM is English), with
+// the platinum's name and description (ours: the game has no text for it)
+struct Lang { const char *loc; const char *vita[2]; const char *plat_name, *plat_detail; };
 const Lang LANGS[] = {
-    {"ja", {"00", nullptr}},     {"en-us", {"01", "18"}},  {"fr", {"02", nullptr}},     {"es_ES", {"03", nullptr}},
-    {"de", {"04", nullptr}},     {"it", {"05", nullptr}},  {"nl", {"06", nullptr}},     {"pt_BR", {"07", "17"}},
-    {"ru", {"08", nullptr}},     {"ko", {"09", nullptr}},  {"zh_TW", {"10", nullptr}},  {"zh_CN", {"11", nullptr}},
-    {"pl", {"16", nullptr}}};
+    {"ja", {"00", nullptr}, "プラチナ", "Balatroのプラチナトロフィー"},
+    {"en-us", {"01", "18"}, "Platinum", "Balatro platinum trophy"},
+    {"fr", {"02", nullptr}, "Platine", "Trophée platine de Balatro"},
+    {"es_ES", {"03", nullptr}, "Platino", "Trofeo de platino de Balatro"},
+    {"de", {"04", nullptr}, "Platin", "Balatro-Platin-Trophäe"},
+    {"it", {"05", nullptr}, "Platino", "Trofeo di platino di Balatro"},
+    {"nl", {"06", nullptr}, "Platina", "Balatro-platinatrofee"},
+    {"pt_BR", {"07", "17"}, "Platina", "Troféu de platina de Balatro"},
+    {"ru", {"08", nullptr}, "Платина", "Платиновый трофей Balatro"},
+    {"ko", {"09", nullptr}, "플래티넘", "Balatro 플래티넘 트로피"},
+    {"zh_TW", {"10", nullptr}, "白金", "Balatro 白金獎盃"},
+    {"zh_CN", {"11", nullptr}, "白金", "Balatro 白金奖杯"},
+    {"pl", {"16", nullptr}, "Platyna", "Platynowe trofeum Balatro"}};
 
 const char SIGNATURE_LINE_HEAD[] = "<!--Sce-Np-Trophy-Signature: ";
 
@@ -111,17 +121,22 @@ std::string id3(int i) {
 
 std::string tropconf(const std::string &npcommid) {
     std::string s = sfm_head(npcommid);
+    s += " <trophy id=\"000\" hidden=\"no\" ttype=\"P\" pid=\"-1\"/>\n";
     for (int i = 0; i < TROPHY_COUNT; i++)
-        s += " <trophy id=\"" + id3(i) + "\" hidden=\"no\" ttype=\"" + grade(ACHS[i].tier) + "\" pid=\"-1\"/>\n";
+        s += " <trophy id=\"" + id3(i + 1) + "\" hidden=\"no\" ttype=\"" + grade(ACHS[i].tier) + "\" pid=\"000\"/>\n";
     return s + "</trophyconf>\n";
 }
 
-std::string trop(const std::string &npcommid, const std::map<std::string, std::string> &names,
+std::string trop(const std::string &npcommid, const Lang &lang, const std::map<std::string, std::string> &names,
                  const std::map<std::string, std::string> &details, const std::map<std::string, std::string> &en_names,
                  const std::map<std::string, std::string> &en_details) {
     std::string s = sfm_head(npcommid);
     s += " <title-name>Vitalatro</title-name>\n";
     s += " <title-detail>Balatro on PS Vita (fan port)</title-detail>\n";
+    s += " <trophy id=\"000\" hidden=\"no\" ttype=\"P\" pid=\"-1\">\n";
+    s += "  <name>" + xml(lang.plat_name) + "</name>\n";
+    s += "  <detail>" + xml(lang.plat_detail) + "</detail>\n";
+    s += " </trophy>\n";
     for (int i = 0; i < TROPHY_COUNT; i++) {
         auto pick = [&](const std::map<std::string, std::string> &m, const std::map<std::string, std::string> &fallback) {
             auto it = m.find(ACHS[i].key);
@@ -129,7 +144,7 @@ std::string trop(const std::string &npcommid, const std::map<std::string, std::s
             it = fallback.find(ACHS[i].key);
             return it != fallback.end() ? it->second : std::string(ACHS[i].key);
         };
-        s += " <trophy id=\"" + id3(i) + "\" hidden=\"no\" ttype=\"" + grade(ACHS[i].tier) + "\" pid=\"-1\">\n";
+        s += " <trophy id=\"" + id3(i + 1) + "\" hidden=\"no\" ttype=\"" + grade(ACHS[i].tier) + "\" pid=\"000\">\n";
         s += "  <name>" + xml(pick(names, en_names)) + "</name>\n";
         s += "  <detail>" + xml(pick(details, en_details)) + "</detail>\n";
         s += " </trophy>\n";
@@ -151,7 +166,7 @@ std::string trp_path(const std::string &npcommid) { return "sce_sys/trophy/" + n
 
 std::vector<uint8_t> make_trp(const std::vector<OutFile> &assets, const std::vector<std::vector<uint8_t>> &icons,
                               const std::vector<uint8_t> &icon0, const std::string &npcommid) {
-    if ((int)icons.size() != TROPHY_COUNT) throw std::runtime_error("faltan iconos de trofeos");
+    if ((int)icons.size() != TROPHY_COUNT + 1) throw std::runtime_error("faltan iconos de trofeos");
     auto loc = [&](const std::string &lang) {
         for (const auto &f : assets)
             if (f.path == "data/loc_" + lang + ".lua") return std::string(f.data.begin(), f.data.end());
@@ -164,19 +179,19 @@ std::vector<uint8_t> make_trp(const std::vector<OutFile> &assets, const std::vec
     std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
     auto text = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
     files.push_back({"TROPCONF.SFM", text(tropconf(npcommid))});
-    files.push_back({"TROP.SFM", text(trop(npcommid, en_names, en_details, en_names, en_details))});
+    files.push_back({"TROP.SFM", text(trop(npcommid, LANGS[1], en_names, en_details, en_names, en_details))});
     std::vector<std::pair<std::string, std::string>> per_lang;  // TROP_XX.SFM, sorted by XX
     for (const Lang &l : LANGS) {
         const std::string src = loc(l.loc);
         if (src.empty()) continue;
-        const std::string sfm = trop(npcommid, loc_table(src, "achievement_names"), loc_table(src, "achievement_descriptions"), en_names, en_details);
+        const std::string sfm = trop(npcommid, l, loc_table(src, "achievement_names"), loc_table(src, "achievement_descriptions"), en_names, en_details);
         for (const char *code : l.vita)
             if (code) per_lang.push_back({std::string("TROP_") + code + ".SFM", sfm});
     }
     std::sort(per_lang.begin(), per_lang.end());
     for (auto &p : per_lang) files.push_back({p.first, text(p.second)});
     files.push_back({"ICON0.PNG", icon0});
-    for (int i = 0; i < TROPHY_COUNT; i++) files.push_back({"TROP" + id3(i) + ".PNG", icons[i]});
+    for (int i = 0; i <= TROPHY_COUNT; i++) files.push_back({"TROP" + id3(i) + ".PNG", icons[i]});
 
     // header (0x40) + entry table (0x40 each) + files, 16-byte aligned
     const size_t table = 0x40, esize = 0x40;

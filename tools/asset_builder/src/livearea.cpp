@@ -275,6 +275,17 @@ void make_livearea(const Game &game, std::vector<OutFile> &out) {
     (void)scale_nearest;
 }
 
+std::vector<uint8_t> make_trophy_platinum(const Game &game) {
+    // the bubble's look at 240x240: a Joker (from the user's textures) over the swirl, twice its size
+    const uint8_t SHADOW[3] = {0, 0, 0};
+    Image jokers = load(game, "resources/textures/1x/Jokers.png");
+    Image joker = scale_nearest(crop(jokers, 0, 0, std::min(71, jokers.w), std::min(95, jokers.h)), 2);
+    Image im = background(240, 240, 6, 0.9, 1.0);
+    blend(im, joker, (240 - joker.w) / 2 + 5, (240 - joker.h) / 2 + 6, SHADOW, 0.45);
+    blend(im, joker, (240 - joker.w) / 2, (240 - joker.h) / 2);
+    return png_encode_pil(im, false);
+}
+
 std::vector<uint8_t> make_trophy_icon0(const Game &game) {
     // the startup gate's look at the trophy set icon's size: the logo over the swirl
     const uint8_t SHADOW[3] = {0, 0, 0};
