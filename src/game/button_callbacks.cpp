@@ -697,7 +697,9 @@ void export_pc_save(UIElement *e) {
     platform::log("export: profile %s -> ux0:data/Vitalatro/%s (%d files)", p.c_str(), dir.c_str(), written);
     play_sound(written ? "holo1" : "cancel", 1.5f, 0.6f);
     // the button's text (bound to G.vl_export_text) says where the files are
-    G.G_TABLE->set("vl_export_text", Value(written ? "Saved in data/Vitalatro/" + dir : std::string("Nothing to export")));
+    const bool es = G.LANG && G.LANG->key.compare(0, 2, "es") == 0;
+    G.G_TABLE->set("vl_export_text", Value(written ? (es ? "Guardado en data/Vitalatro/" : "Saved in data/Vitalatro/") + dir
+                                                   : std::string(es ? "Nada que exportar" : "Nothing to export")));
     if (e) e->juice_up();
 }
 
@@ -1058,6 +1060,17 @@ void register_button_callbacks() {
             G.buttons = new UIBox(create_UIBox_buttons(), vl::T({{"align", "bm"}, {"offset", Value(vl::T({{"x", 0}, {"y", 0.3}}))},
                                                                  {"major", Value((Object *)G.hand.get())}, {"bond", "Weak"}}));
         }
+    };
+    // Vitalatro: the menu style (1 the Vita menus, 2 the classic ones); the settings reopen in it
+    T["vl_change_menu_style"] = [](const TableRef &a) {
+        G.SETTINGS->set("vl_menu_style", a->get(K("to_key")));
+        G.save_settings();
+        G.G_TABLE->set("vl_settings_graphics", true);
+        G.E_MANAGER->add_event(ev_immediate([] {
+            auto it = G.FUNCS.find("settings");
+            if (it != G.FUNCS.end()) it->second(nullptr);
+            return true;
+        }));
     };
     T["change_shadows"] = [](const TableRef &a) {
         G.SETTINGS->get(K("GRAPHICS")).table()->set("shadows", a->get(K("to_key")).num() == 1 ? "On" : "Off");

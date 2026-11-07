@@ -60,8 +60,38 @@ TableRef UIBox_dyn_container(const TableRef &inner, bool horizontal, const Value
             .table());
 }
 
+// Vitalatro: text re-wrapped into lines of about `width` characters (UTF-8 aware enough: counts bytes
+// that do not continue a character)
+std::vector<std::string> wrap_words(const std::string &text, size_t width) {
+    std::vector<std::string> lines;
+    std::string cur, word;
+    auto len = [](const std::string &x) {
+        size_t n = 0;
+        for (unsigned char c : x) n += (c & 0xC0) != 0x80;
+        return n;
+    };
+    auto flush_word = [&] {
+        if (word.empty()) return;
+        if (!cur.empty() && len(cur) + 1 + len(word) > width) {
+            lines.push_back(cur);
+            cur.clear();
+        }
+        cur += (cur.empty() ? "" : " ") + word;
+        word.clear();
+    };
+    for (char c : text) {
+        if (c == ' ') flush_word();
+        else word += c;
+    }
+    flush_word();
+    if (!cur.empty()) lines.push_back(cur);
+    return lines;
+}
+
 TableRef create_UIBox_HUD_blind() {
     const double scale = 0.4;
+    // Vitalatro, Vita menus: its small texts larger (the panel keeps its size)
+    const double vk = G.vita_menus() ? 1.25 : 1;
     Sprite *stake_sprite = get_stake_sprite(gv("stake").truthy() ? (int)gv("stake").num() : 1, 0.5f);
     Blind *blind = game_blind();
     blind->change_dim(1.5f, 1.5f);
@@ -84,18 +114,18 @@ TableRef create_UIBox_HUD_blind() {
            node(UIT_R, vl::T({{"align", "cm"}, {"minh", 2.74}, {"r", 0.1}, {"colour", dyn("DARK")}}),
                 A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}),
                         A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.3}, {"maxw", 4.2}}),
-                                A({node(UIT_T, vl::T({{"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", scale * 0.9},
+                                A({node(UIT_T, vl::T({{"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", scale * 0.9 * vk},
                                                       {"colour", ui_col("TEXT_LIGHT")}, {"func", "HUD_blind_debuff_prefix"}})),
-                                   node(UIT_T, vl::T({{"ref_table", blind->vars->get(K("loc_debuff_lines"))}, {"ref_value", 1}, {"scale", scale * 0.9},
+                                   node(UIT_T, vl::T({{"ref_table", blind->vars->get(K("loc_debuff_lines"))}, {"ref_value", 1}, {"scale", scale * 0.9 * vk},
                                                       {"colour", ui_col("TEXT_LIGHT")}, {"id", "HUD_blind_debuff_1"}, {"func", "HUD_blind_debuff"}}))})),
                            node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.3}, {"maxw", 4.2}}),
-                                A({node(UIT_T, vl::T({{"ref_table", blind->vars->get(K("loc_debuff_lines"))}, {"ref_value", 2}, {"scale", scale * 0.9},
+                                A({node(UIT_T, vl::T({{"ref_table", blind->vars->get(K("loc_debuff_lines"))}, {"ref_value", 2}, {"scale", scale * 0.9 * vk},
                                                       {"colour", ui_col("TEXT_LIGHT")}, {"id", "HUD_blind_debuff_2"}, {"func", "HUD_blind_debuff"}}))}))})),
                    node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.15}}),
                         A({node(UIT_O, vl::T({{"object", obj(blind)}, {"draw_layer", 1}})),
                            node(UIT_C, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.05}, {"emboss", 0.05}, {"minw", 2.9}, {"colour", col("BLACK")}}),
                                 A({node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8}}),
-                                        A({text(localize("ph_blind_score_at_least"), 0.3, col("WHITE"))})),
+                                        A({text(localize("ph_blind_score_at_least"), 0.3 * vk, col("WHITE"))})),
                                    node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.6}}),
                                         A({node(UIT_O, vl::T({{"w", 0.5}, {"h", 0.5}, {"colour", col("BLUE")}, {"object", obj(stake_sprite)}, {"hover", true},
                                                               {"can_collide", false}})),
@@ -103,7 +133,7 @@ TableRef create_UIBox_HUD_blind() {
                                            node(UIT_T, vl::T({{"ref_table", bv}, {"ref_value", "chip_text"}, {"scale", 0.001}, {"colour", col("RED")},
                                                               {"lang", en_lang()}, {"shadow", true}, {"id", "HUD_blind_count"}, {"func", "blind_chip_UI_scale"}}))})),
                                    node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.45}, {"maxw", 2.8}, {"func", "HUD_blind_reward"}}),
-                                        A({text(localize("ph_blind_reward"), 0.3, col("WHITE"), false),
+                                        A({text(localize("ph_blind_reward"), 0.3 * vk, col("WHITE"), false),
                                            node(UIT_O, vl::T({{"object", obj(dyna({{"string", ref_str(gv("current_round"), "dollars_to_be_earned")},
                                                                                 {"font", en_font()},
                                                                                 {"colours", Value(A({col("MONEY")}))},
@@ -135,6 +165,8 @@ void add_tag(Tag *tag) {
 
 TableRef create_UIBox_HUD() {
     const double scale = 0.4;
+    // Vitalatro, Vita menus: the small labels larger (squeezed into the same boxes when long)
+    const double vk = G.vita_menus() ? 1.25 : 1;
     Sprite *stake_sprite = get_stake_sprite(gv("stake").truthy() ? (int)gv("stake").num() : 1, 0.5f);
     const double spacing = 0.13;
     Value temp_col = dyn("BOSS_MAIN"), temp_col2 = dyn("BOSS_DARK");
@@ -157,8 +189,12 @@ TableRef create_UIBox_HUD() {
                                   {"id", id}}));
     };
     auto label_row = [&](const char *key) {
-        return node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.33}, {"maxw", 1.35}}),
-                    A({text(localize(key), 0.85 * scale, ui_col("TEXT_LIGHT"))}));
+        const std::string l = localize(key).to_string();
+        std::vector<std::string> ls = vk > 1 && l.size() > 10 ? wrap_words(l, 8) : std::vector<std::string>{l};
+        TableRef rows = new_table();
+        for (const std::string &x : ls)
+            rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1.35}}), A({text(Value(x), 0.85 * scale * (ls.size() > 1 ? 0.95 : vk), ui_col("TEXT_LIGHT"))})));
+        return node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.33}, {"maxw", 1.35}}), rows);
     };
 
     TableRef round = A({
@@ -205,7 +241,7 @@ TableRef create_UIBox_HUD() {
                 node(UIT_C, vl::T({{"minw", spacing}}), A({})),
                 node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minw", 1.45}, {"minh", 1}, {"colour", temp_col}, {"emboss", 0.05}, {"r", 0.1}}),
                      A({node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1.35}}),
-                             A({node(UIT_T, vl::T({{"text", localize("k_round")}, {"minh", 0.33}, {"scale", 0.85 * scale}, {"colour", ui_col("TEXT_LIGHT")},
+                             A({node(UIT_T, vl::T({{"text", localize("k_round")}, {"minh", 0.33}, {"scale", 0.85 * scale * vk}, {"colour", ui_col("TEXT_LIGHT")},
                                                    {"shadow", true}}))})),
                         node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"minw", 1.2}, {"colour", temp_col2}, {"id", "row_round_text"}}),
                              A({node(UIT_O, vl::T({{"object", obj(dyna({{"string", ref_str(Value(G.GAME), "round")},
@@ -246,10 +282,11 @@ TableRef create_UIBox_HUD() {
     Value dollars_chips = node(
         UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0}, {"colour", dyn("BOSS_MAIN")}, {"emboss", 0.05}, {"id", "row_dollars_chips"}}),
         A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}}),
-                A({node(UIT_C, vl::T({{"align", "cm"}, {"minw", 1.3}}),
-                        A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"maxw", 1.3}}), A({text(localize("k_round"), 0.42, ui_col("TEXT_LIGHT"))})),
-                           node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"maxw", 1.3}}), A({text(localize("k_lower_score"), 0.42, ui_col("TEXT_LIGHT"))}))})),
-                   node(UIT_C, vl::T({{"align", "cm"}, {"minw", 3.3}, {"minh", 0.7}, {"r", 0.1}, {"colour", dyn("BOSS_DARK")}}),
+                A({node(UIT_C, vl::T({{"align", "cm"}, {"minw", vk > 1 ? 1.75 : 1.3}}),
+                        A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"maxw", vk > 1 ? 1.75 : 1.3}}), A({text(localize("k_round"), 0.42 * vk, ui_col("TEXT_LIGHT"))})),
+                           node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"maxw", vk > 1 ? 1.75 : 1.3}}),
+                                A({text(localize("k_lower_score"), 0.42 * vk, ui_col("TEXT_LIGHT"))}))})),
+                   node(UIT_C, vl::T({{"align", "cm"}, {"minw", vk > 1 ? 2.85 : 3.3}, {"minh", 0.7}, {"r", 0.1}, {"colour", dyn("BOSS_DARK")}}),
                         A({node(UIT_O, vl::T({{"w", 0.5}, {"h", 0.5}, {"object", obj(stake_sprite)}, {"hover", true}, {"can_collide", false}})),
                            node(UIT_B, vl::T({{"w", 0.1}, {"h", 0.1}})),
                            node(UIT_T, vl::T({{"ref_table", Value(G.GAME)}, {"ref_value", "chips_text"}, {"lang", en_lang()}, {"scale", 0.85}, {"colour", col("WHITE")},
@@ -307,6 +344,8 @@ TableRef create_UIBox_blind_tag(const char *blind_choice, bool run_info) {
 }
 
 TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
+    // Vitalatro, Vita menus: the columns wider and their small texts larger (not in the run info tab)
+    const double vk = G.vita_menus() && !run_info ? 1.25 : 1, vw = G.vita_menus() && !run_info ? 1.15 : 1;
     if (!gv("blind_on_deck").truthy()) G.GAME->set("blind_on_deck", "Small");
     Table *rr = gv("round_resets").table();
     if (!run_info) rr->get(K("blind_states")).table()->set(gv("blind_on_deck"), "Select");
@@ -344,13 +383,13 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
     } else if (!run_info) {
         auto up = [](const char *key, const Value &c, const Value &colours, double scale, bool bump) {
             TableRef cfg = vl::T({{"string", Value(A({Value(vl::T({{"string", localize(key)}, {"colour", c}}))}))}, {"colours", Value(A({colours}))}, {"scale", scale},
-                                  {"silent", true}, {"pop_delay", 4.5}, {"shadow", true}, {"maxw", 3}});
+                                  {"silent", true}, {"pop_delay", 4.5}, {"shadow", true}, {"maxw", 3.3}});
             if (bump) cfg->set("bump", true);
             return obj(new DynaText(cfg));
         };
-        Value dt1 = up("ph_up_ante_1", col("FILTER"), col("BLACK"), 0.55, true);
-        Value dt2 = up("ph_up_ante_2", col("WHITE"), col("CHANCE"), 0.35, false);
-        Value dt3 = up("ph_up_ante_3", col("WHITE"), col("CHANCE"), 0.35, false);
+        Value dt1 = up("ph_up_ante_1", col("FILTER"), col("BLACK"), 0.55 * vk, true);
+        Value dt2 = up("ph_up_ante_2", col("WHITE"), col("CHANCE"), 0.35 * vk, false);
+        Value dt3 = up("ph_up_ante_3", col("WHITE"), col("CHANCE"), 0.35 * vk, false);
         extras = node(UIT_R, vl::T({{"align", "cm"}}),
                       A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.07}, {"r", 0.1}, {"colour", Value(A({0, 0, 0, 0.12}))}, {"minw", 2.9}}),
                               A({node(UIT_R, vl::T({{"align", "cm"}}), A({node(UIT_O, vl::T({{"object", dt1}}))})),
@@ -376,7 +415,7 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
 
     Value top = !run_info
                     ? node(UIT_R, vl::T({{"id", "select_blind_button"}, {"align", "cm"}, {"ref_table", cfg}, {"colour", disabled ? ui_col("BACKGROUND_INACTIVE") : col("ORANGE")},
-                                         {"minh", 0.6}, {"minw", 2.7}, {"maxw", 2.7}, {"padding", 0.07}, {"r", 0.1}, {"shadow", true}, {"hover", true}, {"one_press", true},
+                                         {"minh", 0.6}, {"minw", 2.7 * vw}, {"maxw", 2.7 * vw}, {"padding", 0.07}, {"r", 0.1}, {"shadow", true}, {"hover", true}, {"one_press", true},
                                          {"button", "select_blind"}}),
                            A({node(UIT_T, vl::T({{"ref_table", rr->get(K("loc_blind_states"))}, {"ref_value", type}, {"scale", 0.45}, {"colour", dis(ui_col("TEXT_LIGHT"))},
                                                  {"shadow", !disabled}}))}))
@@ -385,17 +424,33 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
                            A({text(localize(blind_state.str(), "blind_states"), 0.45, ui_col("TEXT_LIGHT"))}));
 
     TableRef desc_rows = A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 1.5}}), A({node(UIT_O, vl::T({{"object", obj(animation)}}))}))});
-    if (text_table && text_table->get(1).truthy()) {
+    if (text_table && text_table->get(1).truthy() && vk > 1) {
+        // (Vita menus: the description re-wrapped into short lines, so it is not squeezed to fit)
+        std::string all = text_table->get(1).to_string();
+        if (text_table->get(2).truthy()) all += " " + text_table->get(2).to_string();
         TableRef lines = new_table();
-        lines->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8}}),
-                         A({node(UIT_T, vl::T({{"id", fld(cfg, "key")}, {"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", 0.32},
+        bool first = true;
+        for (const std::string &l : wrap_words(all, 22)) {
+            TableRef row = new_table();
+            if (first)
+                row->push(node(UIT_T, vl::T({{"id", fld(cfg, "key")}, {"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", 0.32 * vk},
+                                            {"colour", dis(col("WHITE"))}, {"shadow", !disabled}, {"func", "HUD_blind_debuff_prefix"}})));
+            row->push(text(Value(l), 0.32 * vk, dis(col("WHITE")), !disabled));
+            lines->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8 * vw}}), row));
+            first = false;
+        }
+        desc_rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.7}, {"padding", 0.05}, {"minw", 2.9 * vw}}), lines));
+    } else if (text_table && text_table->get(1).truthy()) {
+        TableRef lines = new_table();
+        lines->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8 * vw}}),
+                         A({node(UIT_T, vl::T({{"id", fld(cfg, "key")}, {"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", 0.32 * vk},
                                                {"colour", dis(col("WHITE"))}, {"shadow", !disabled}, {"func", "HUD_blind_debuff_prefix"}})),
-                            text(text_table->get(1), 0.32, dis(col("WHITE")), !disabled)})));
+                            text(text_table->get(1), 0.32 * vk, dis(col("WHITE")), !disabled)})));
         if (text_table->get(2).truthy())
-            lines->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8}}), A({text(text_table->get(2), 0.32, dis(col("WHITE")), !disabled)})));
-        desc_rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.7}, {"padding", 0.05}, {"minw", 2.9}}), lines));
+            lines->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8 * vw}}), A({text(text_table->get(2), 0.32 * vk, dis(col("WHITE")), !disabled)})));
+        desc_rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.7}, {"padding", 0.05}, {"minw", 2.9 * vw}}), lines));
     }
-    TableRef score_rows = A({node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 3}}), A({text(localize("ph_blind_score_at_least"), 0.3, dis(col("WHITE")), !disabled)})),
+    TableRef score_rows = A({node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 3 * vw}}), A({text(localize("ph_blind_score_at_least"), 0.3 * vk, dis(col("WHITE")), !disabled)})),
                              node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.6}}),
                                   A({node(UIT_O, vl::T({{"w", 0.5}, {"h", 0.5}, {"colour", col("BLUE")}, {"object", obj(stake_sprite)}, {"hover", true}, {"can_collide", false}})),
                                      node(UIT_B, vl::T({{"h", 0.1}, {"w", 0.1}})),
@@ -405,8 +460,8 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
         std::string d;
         for (int i = 0; i < (int)fld(cfg, "dollars").num(); i++) d += std::string(localize("$").str());
         score_rows->push(node(UIT_R, vl::T({{"align", "cm"}}),
-                              A({text(localize("ph_blind_reward"), 0.35, dis(col("WHITE")), !disabled),
-                                 node(UIT_T, vl::T({{"text", Value(d + "+")}, {"lang", en_lang()}, {"scale", 0.35}, {"colour", dis(col("MONEY"))}, {"shadow", !disabled}}))})));
+                              A({text(localize("ph_blind_reward"), 0.35 * vk, dis(col("WHITE")), !disabled),
+                                 node(UIT_T, vl::T({{"text", Value(d + "+")}, {"lang", en_lang()}, {"scale", 0.35 * vk}, {"colour", dis(col("MONEY"))}, {"shadow", !disabled}}))})));
     }
 
     TableRef ref = new_table();
@@ -419,13 +474,13 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
                      A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.2}}), A({top})),
                         node(UIT_R, vl::T({{"id", "blind_name"}, {"align", "cm"}, {"padding", 0.07}}),
                              A({node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"outline", 1}, {"outline_colour", Value(blind_col)}, {"colour", Value(darken(Value(blind_col), 0.3f))},
-                                                   {"minw", 2.9}, {"emboss", 0.1}, {"padding", 0.07}, {"line_emboss", 1}}),
+                                                   {"minw", 2.9 * vw}, {"emboss", 0.1}, {"padding", 0.07}, {"line_emboss", 1}}),
                                      A({node(UIT_O, vl::T({{"object", obj(dyna({{"string", loc_name}, {"colours", Value(A({dis(col("WHITE"))}))}, {"shadow", !disabled},
                                                                                 {"float", !disabled}, {"y_offset", 0}, {"scale", 0.45}, {"maxw", 2.8}}))}}))}))})),
                         node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}),
                              A({node(UIT_R, vl::T({{"id", "blind_desc"}, {"align", "cm"}, {"padding", 0.05}}),
                                      A({node(UIT_R, vl::T({{"align", "cm"}}), desc_rows),
-                                        node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.05}, {"minw", 3.1}, {"colour", col("BLACK")}, {"emboss", 0.05}}), score_rows)}))}))})),
+                                        node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.05}, {"minw", 3.1 * vw}, {"colour", col("BLACK")}, {"emboss", 0.05}}), score_rows)}))}))})),
                 node(UIT_R, vl::T({{"id", "blind_extras"}, {"align", "cm"}}), extras.truthy() ? A({extras}) : A({}))}))
             .table());
 }

@@ -180,7 +180,7 @@ void trail_frame(double dt) {
         platform::free_memory_mb(ram, cdram);
         platform::log("session: Vitalatro %s | firmware %s | language %s | large menus %s | crt %s | profile %s | free MB ram %d cdram %d",
                       G.VERSION.c_str(), platform::system_version().c_str(), G.SETTINGS->get(Value("language")).to_string().c_str(),
-                      G.SETTINGS->get(Value("vl_large_menus")).truthy() ? "on" : "off",
+                      G.vita_menus() ? "vita" : G.large_menus() ? "classic large" : "classic",
                       G.SETTINGS->get(Value("GRAPHICS")).get(Value("crt")).to_string().c_str(),
                       G.SETTINGS->get(Value("profile")).to_string().c_str(), ram, cdram);
     }

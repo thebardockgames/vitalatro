@@ -475,70 +475,141 @@ Value tab_entry(const char *label, const char *arg, bool chosen) {
 
 TableRef create_UIBox_settings() {
     TableRef tabs = new_table();
-    tabs->push(tab_entry("b_set_game", "Game", true));
+    // (Vitalatro: reopened after the menu style changed, on the Graphics tab it was changed in)
+    const bool graphics = G.G_TABLE->get(K("vl_settings_graphics")).truthy();
+    G.G_TABLE->set("vl_settings_graphics", Value());
+    tabs->push(tab_entry("b_set_game", "Game", !graphics));
     if (G.F_VIDEO_SETTINGS) tabs->push(tab_entry("b_set_video", "Video", false));
-    tabs->push(tab_entry("b_set_graphics", "Graphics", false));
+    tabs->push(tab_entry("b_set_graphics", "Graphics", graphics));
     tabs->push(tab_entry("b_set_audio", "Audio", false));
     Value t = Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", 7.7}, {"tab_alignment", "tm"}, {"snap_to_nav", true}})));
     return create_UIBox_generic_options(vl::T({{"back_func", "options"}, {"contents", Value(A({t}))}}));
 }
 
+// Vitalatro, large menus: the settings as rows (label left, control right) with larger text, instead
+// of each label above its control (the panel is as tall as the screen, so its text stayed small)
+namespace {
+constexpr double kRowLabelW = 5.6, kRowCtrlW = 4.4, kRowLabelScale = 0.5;
+// a label too long for one line (more than `split` bytes) goes on two, split at the space nearest
+// its middle
+TableRef label_lines(const Value &label, double scale, double maxw = kRowLabelW, const char *align = "cl", size_t split = 24) {
+    std::string t = label.to_string();
+    TableRef rows = new_table();
+    auto line = [&](const std::string &x) {
+        rows->push(node(UIT_R, vl::T({{"align", align}, {"maxw", maxw}}),
+                        A({node(UIT_T, vl::T({{"text", Value(x)}, {"scale", scale}, {"colour", ui_col("TEXT_LIGHT")}, {"shadow", true}}))})));
+    };
+    size_t cut = std::string::npos;
+    if (t.size() > split)
+        for (size_t i = 0; i < t.size(); i++)
+            if (t[i] == ' ' && (cut == std::string::npos || std::abs((int)i - (int)t.size() / 2) < std::abs((int)cut - (int)t.size() / 2))) cut = i;
+    if (cut == std::string::npos) line(t);
+    else line(t.substr(0, cut)), line(t.substr(cut + 1));
+    return rows;
+}
+Value setting_row(const Value &label, const Value &control) {
+    return node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.04}}),
+                A({node(UIT_C, vl::T({{"align", "cl"}, {"minw", kRowLabelW}, {"maxw", kRowLabelW}}), label_lines(label, kRowLabelScale)),
+                   node(UIT_C, vl::T({{"align", "cm"}, {"minw", kRowCtrlW}}), A({control}))}));
+}
+Value row_cycle(const Value &label, TableRef args) {
+    args->set("label", Value());
+    args->set("w", 3.2);
+    args->set("scale", 0.85);
+    return setting_row(label, Value(create_option_cycle(args)));
+}
+Value row_toggle(const Value &label, TableRef args) {
+    args->set("label", " ");
+    args->set("label_scale", 0.01);
+    args->set("w", 0);
+    args->set("scale", 1.1);
+    return setting_row(label, Value(create_toggle(args)));
+}
+Value row_slider(const Value &label, TableRef args) {
+    args->set("label", Value());
+    args->set("w", 3);
+    args->set("h", 0.45);
+    args->set("text_scale", 0.38);
+    return setting_row(label, Value(create_slider(args)));
+}
+}  // namespace
+
 TableRef settings_tab(const Value &tab) {
     auto root = [](TableRef nodes) {
         return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}}), nodes).table());
+    };
+    const bool rows = G.vita_menus();
+    // (the setting's label and args: built as a row, or as the original's widget)
+    auto cycle = [&](const Value &label, TableRef args) {
+        if (rows) return row_cycle(label, args);
+        args->set("label", label);
+        return Value(create_option_cycle(args));
+    };
+    auto toggle = [&](const Value &label, TableRef args) {
+        if (rows) return row_toggle(label, args);
+        args->set("label", label);
+        return Value(create_toggle(args));
+    };
+    auto slider = [&](const Value &label, TableRef args) {
+        if (rows) return row_slider(label, args);
+        args->set("label", label);
+        return Value(create_slider(args));
     };
     if (tab.equals("Game")) {
         double gs = G.SETTINGS->get(K("GAMESPEED")).num();
         Value rumble;
         if (G.F_RUMBLE)
-            rumble = Value(create_toggle(vl::T({{"w", 1}, {"label", localize(G.F_MOBILE ? "b_set_vibration" : "b_set_rumble")},
-                                                {"ref_table", Value(G.SETTINGS)}, {"ref_value", "rumble"}})));
-        Value speed = Value(create_option_cycle(vl::T({{"label", localize("b_set_gamespeed")},
-                                                       {"scale", 0.8},
-                                                       {"options", Value(A({0.5, 1, 2, 4}))},
-                                                       {"opt_callback", "change_gamespeed"},
-                                                       {"current_option", gs == 0.5 ? 1 : gs == 4 ? 4 : gs + 1}})));
-        Value playpos = Value(create_option_cycle(vl::T({{"w", 5},
-                                                         {"label", localize("b_set_play_discard_pos")},
-                                                         {"scale", 0.8},
-                                                         {"options", localize("ml_play_discard_pos_opt")},
-                                                         {"opt_callback", "change_play_discard_position"},
-                                                         {"current_option", G.SETTINGS->get(K("play_button_pos"))}})));
-        Value shake = Value(create_slider(vl::T({{"label", localize("b_set_screenshake")}, {"w", 4}, {"h", 0.4}, {"ref_table", Value(G.SETTINGS)},
-                                                 {"ref_value", "screenshake"}, {"min", 0}, {"max", 100}})));
-        Value stickers = Value(create_toggle(vl::T({{"label", localize("ph_display_stickers")}, {"ref_table", Value(G.SETTINGS)}, {"ref_value", "run_stake_stickers"}})));
-        Value contrast = Value(create_toggle(vl::T({{"label", localize("b_high_contrast_cards")}, {"ref_table", Value(G.SETTINGS)},
-                                                    {"ref_value", "colourblind_option"}, {"callback", "refresh_contrast_mode"}})));
-        Value motion = Value(create_toggle(vl::T({{"label", localize("b_reduced_motion")}, {"ref_table", Value(G.SETTINGS)}, {"ref_value", "reduced_motion"}})));
+            rumble = toggle(localize(G.F_MOBILE ? "b_set_vibration" : "b_set_rumble"), vl::T({{"w", 1}, {"ref_table", Value(G.SETTINGS)}, {"ref_value", "rumble"}}));
+        Value speed = cycle(localize("b_set_gamespeed"), vl::T({{"scale", 0.8},
+                                                                 {"options", Value(A({0.5, 1, 2, 4}))},
+                                                                 {"opt_callback", "change_gamespeed"},
+                                                                 {"current_option", gs == 0.5 ? 1 : gs == 4 ? 4 : gs + 1}}));
+        Value playpos = cycle(localize("b_set_play_discard_pos"), vl::T({{"w", 5},
+                                                                          {"scale", 0.8},
+                                                                          {"options", localize("ml_play_discard_pos_opt")},
+                                                                          {"opt_callback", "change_play_discard_position"},
+                                                                          {"current_option", G.SETTINGS->get(K("play_button_pos"))}}));
+        Value shake = slider(localize("b_set_screenshake"),
+                             vl::T({{"w", 4}, {"h", 0.4}, {"ref_table", Value(G.SETTINGS)}, {"ref_value", "screenshake"}, {"min", 0}, {"max", 100}}));
+        Value stickers = toggle(localize("ph_display_stickers"), vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "run_stake_stickers"}}));
+        Value contrast = toggle(localize("b_high_contrast_cards"),
+                                vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "colourblind_option"}, {"callback", "refresh_contrast_mode"}}));
+        Value motion = toggle(localize("b_reduced_motion"), vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "reduced_motion"}}));
         Value crash;  // (G.F_CRASH_REPORTS is off)
         return root(A({speed, playpos, rumble, shake, stickers, contrast, motion, crash}));
     }
     if (tab.equals("Audio")) {
         Value snd = G.SETTINGS->get(K("SOUND"));
         auto sl = [&](const char *label, const char *ref) {
-            return Value(create_slider(vl::T({{"label", localize(label)}, {"w", 5}, {"h", 0.4}, {"ref_table", snd}, {"ref_value", ref}, {"min", 0}, {"max", 100}})));
+            return slider(localize(label), vl::T({{"w", 5}, {"h", 0.4}, {"ref_table", snd}, {"ref_value", ref}, {"min", 0}, {"max", 100}}));
         };
         return root(A({sl("b_set_master_vol", "volume"), sl("b_set_music_vol", "music_volume"), sl("b_set_game_vol", "game_sounds_volume")}));
     }
     if (tab.equals("Graphics")) {
         Value gr = G.SETTINGS->get(K("GRAPHICS"));
-        Value shadows = Value(create_option_cycle(vl::T({{"w", 4}, {"scale", 0.8}, {"label", localize("b_set_shadows")}, {"options", localize("ml_shadow_opt")},
-                                                         {"opt_callback", "change_shadows"}, {"current_option", fld(gr, "shadows").equals("On") ? 1 : 2}})));
-        Value smoothing = Value(create_option_cycle(vl::T({{"w", 4}, {"scale", 0.8}, {"label", localize("b_set_pixel_smoothing")},
-                                                           {"options", localize("ml_smoothing_opt")}, {"opt_callback", "change_pixel_smoothing"},
-                                                           {"current_option", fld(gr, "texture_scaling")}})));
-        Value crt = Value(create_slider(vl::T({{"label", localize("b_set_CRT")}, {"w", 4}, {"h", 0.4}, {"ref_table", gr}, {"ref_value", "crt"}, {"min", 0}, {"max", 100}})));
+        Value shadows = cycle(localize("b_set_shadows"), vl::T({{"w", 4}, {"scale", 0.8}, {"options", localize("ml_shadow_opt")},
+                                                                {"opt_callback", "change_shadows"}, {"current_option", fld(gr, "shadows").equals("On") ? 1 : 2}}));
+        Value smoothing = cycle(localize("b_set_pixel_smoothing"), vl::T({{"w", 4}, {"scale", 0.8}, {"options", localize("ml_smoothing_opt")},
+                                                                          {"opt_callback", "change_pixel_smoothing"}, {"current_option", fld(gr, "texture_scaling")}}));
+        Value crt = slider(localize("b_set_CRT"), vl::T({{"w", 4}, {"h", 0.4}, {"ref_table", gr}, {"ref_value", "crt"}, {"min", 0}, {"max", 100}}));
         // Vitalatro: no localization exists for it; Spanish for the es_* languages, English otherwise
         bool es = G.LANG && G.LANG->key.compare(0, 2, "es") == 0;
-        Value large = Value(create_toggle(vl::T({{"label", es ? "Men\u00fas grandes" : "Large menus"},
-                                                 {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_large_menus"}})));
+        // the menu style: the new Vita menus, or the classic ones (large or not)
+        const int style = G.vita_menus() ? 1 : 2;
+        Value style_cycle = cycle(Value(es ? "Men\u00fas" : "Menus"),
+                                  vl::T({{"w", 4}, {"scale", 0.8},
+                                         {"options", Value(A({Value(es ? "Nuevos (Vita)" : "New (Vita)"), Value(es ? "Cl\u00e1sicos" : "Classic")}))},
+                                         {"opt_callback", "vl_change_menu_style"}, {"current_option", style}}));
+        Value large;
+        if (style == 2)
+            large = toggle(Value(es ? "Men\u00fas grandes" : "Large menus"), vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_large_menus"}}));
         // the rear touchpad's swipes sort the hand (game/input.cpp), off by default
-        Value rear = Value(create_toggle(vl::T({{"label", es ? "Panel trasero: ordenar mano" : "Rear touchpad: sort hand"},
-                                                {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_rear_touch"}})));
+        Value rear = toggle(Value(es ? "Panel trasero: ordenar mano" : "Rear touchpad: sort hand"),
+                            vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_rear_touch"}}));
         // automatic clocks (game/run.cpp): the maximum only when needed, less heat; on by default
-        Value autoclk = Value(create_toggle(vl::T({{"label", es ? "Reloj automático (menos calor)" : "Auto clocks (less heat)"},
-                                                   {"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_auto_clocks"}})));
-        return root(A({shadows, smoothing, crt, large, rear, autoclk}));
+        Value autoclk = toggle(Value(es ? "Reloj autom\u00e1tico (menos calor)" : "Auto clocks (less heat)"),
+                               vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_auto_clocks"}}));
+        return root(A({shadows, smoothing, crt, style_cycle, large, rear, autoclk}));
     }
     // (the Video tab is never offered: G.F_VIDEO_SETTINGS is off on the Vita)
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}, {"minh", 5}, {"minw", 5}}), A({})).table());
@@ -1082,10 +1153,11 @@ TableRef create_progress_box(const Value &profile_progress, bool smaller) {
         rows->push(node(
             UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"r", 0.1}, {"colour", Value(darken(col("JOKER_GREY"), 0.1f))}, {"emboss", 0.05}}),
             A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minw", 3.5 * text_scale}, {"maxw", 3.5 * text_scale}}),
-                    A({node(UIT_T, vl::T({{"text", localize(std::string("k_") + v)},
-                                          {"scale", 0.5 * text_scale},
-                                          {"colour", ui_col("TEXT_LIGHT")},
-                                          {"shadow", true}}))})),
+                    G.vita_menus() ? label_lines(localize(std::string("k_") + v), 0.5, 3.5 * text_scale, "cm", 14)
+                                   : A({node(UIT_T, vl::T({{"text", localize(std::string("k_") + v)},
+                                                           {"scale", 0.5 * text_scale},
+                                                           {"colour", ui_col("TEXT_LIGHT")},
+                                                           {"shadow", true}}))})),
                node(UIT_C,
                     vl::T({{"align", "cl"},
                            {"minh", smaller ? 0.5 : 0.8},
@@ -1166,12 +1238,14 @@ Value create_UIBox_high_scores_row(const char *score) {
     } else {
         score_tab = A({dyna(number_format(amt), col("FILTER"), score_number_scale(0.85, amt))});
     }
+    // (Vita menus: a long label on two lines at a readable size)
+    TableRef label = G.vita_menus() ? label_lines(localize(score, "high_scores"), 0.55, label_w, "cm", 14)
+                                    : A({node(UIT_T, vl::T({{"text", localize(score, "high_scores")},
+                                                            {"scale", label_scale},
+                                                            {"colour", ui_col("TEXT_LIGHT")},
+                                                            {"shadow", true}}))});
     return node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"r", 0.1}, {"colour", Value(darken(col("JOKER_GREY"), 0.1f))}, {"emboss", 0.05}}),
-                A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minw", label_w}, {"maxw", label_w}}),
-                        A({node(UIT_T, vl::T({{"text", localize(score, "high_scores")},
-                                              {"scale", label_scale},
-                                              {"colour", ui_col("TEXT_LIGHT")},
-                                              {"shadow", true}}))})),
+                A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minw", label_w}, {"maxw", label_w}}), label),
                    node(UIT_C, vl::T({{"align", "cl"}, {"minh", h}, {"r", 0.1}, {"minw", score_w}, {"colour", col("BLACK")}, {"emboss", 0.05}}),
                         A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"r", 0.1}, {"minw", score_w}, {"maxw", score_w}}), score_tab)}))}));
 }
@@ -1462,17 +1536,21 @@ TableRef profile_option(int _profile) {
                       : profile_data.truthy() ? localize("b_load_profile")
                                               : localize("b_create_profile");
     Value load_btn = button(4, 4, 0.8, col("BLUE"), "can_load_profile", "load_profile", load_text, 0.5);
+    // (Vita menus: the small buttons' text larger; the Vitalatro buttons in Spanish for es_*)
+    const double bs = G.vita_menus() ? 0.42 : 0.3, bw = G.vita_menus() ? 4.2 : 3;
+    const bool es = G.LANG && G.LANG->key.compare(0, 2, "es") == 0;
+    const char *export_label = es ? "Exportar para PC" : "Export for PC";
     load_btn.table()->get(K("nodes"))[1]["config"].table()->set("ref_value", "load_button_text");
     // Vitalatro: "Export for PC"; its text says where the files went once pressed (export_pc_save)
-    G.G_TABLE->set("vl_export_text", "Export for PC");
-    Value export_btn = button(3, 4, 0.6, col("BLUE"), "can_export_pc_save", "export_pc_save", Value("Export for PC"), 0.3);
+    G.G_TABLE->set("vl_export_text", export_label);
+    Value export_btn = button(bw, bw + 1, 0.6, col("BLUE"), "can_export_pc_save", "export_pc_save", Value(export_label), bs);
     export_btn.table()->get(K("nodes"))[1]["config"].table()->set("ref_table", Value(G.G_TABLE));
     export_btn.table()->get(K("nodes"))[1]["config"].table()->set("ref_value", "vl_export_text");
     bool all_unlocked = fld(prof, "all_unlocked").truthy();
     Value third =
         (_profile == current && !fld(G.PROFILES->get(current), "all_unlocked").truthy())
             ? node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}),
-                   A({button(3, 4, 0.6, col("ORANGE"), "can_unlock_all", "unlock_all", localize("b_unlock_all"), 0.3)}))
+                   A({button(bw, bw + 1, 0.6, col("ORANGE"), "can_unlock_all", "unlock_all", localize("b_unlock_all"), bs)}))
             : node(UIT_R, vl::T({{"align", "cm"}, {"minw", 3}, {"maxw", 4}, {"minh", 0.7}}),
                    A({(all_unlocked && !G.F_NO_ACHIEVEMENTS)
                           ? node(UIT_T, vl::T({{"text", localize("k_achievements_disabled")}, {"scale", 0.3}, {"colour", ui_col("TEXT_LIGHT")}}))
@@ -1487,14 +1565,14 @@ TableRef profile_option(int _profile) {
                                 node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.2}}),
                                      A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}), A({load_btn})),
                                         node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}),
-                                             A({button(3, 4, 0.6, col("RED"), "can_delete_profile", "delete_profile",
-                                                       _profile == current ? localize("b_reset_profile") : localize("b_delete_profile"), 0.3)})),
+                                             A({button(bw, bw + 1, 0.6, col("RED"), "can_delete_profile", "delete_profile",
+                                                       _profile == current ? localize("b_reset_profile") : localize("b_delete_profile"), bs)})),
                                         third,
                                         // Vitalatro: a PC save to import (memory card or VPK), see import_pc_save
                                         find_pc_import(_profile).found
                                             ? node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"minh", 0.7}}),
-                                                   A({button(3, 4, 0.6, col("GREEN"), "can_import_pc_save", "import_pc_save",
-                                                             Value("Import PC save"), 0.3)}))
+                                                   A({button(bw, bw + 1, 0.6, col("GREEN"), "can_import_pc_save", "import_pc_save",
+                                                             Value(es ? "Importar partida de PC" : "Import PC save"), bs)}))
                                             : Value(),
                                         // Vitalatro: the slot's files for the PC game (export/<n>/), see export_pc_save
                                         profile_data.truthy() || _profile == current

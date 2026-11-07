@@ -212,7 +212,7 @@ void update_overlay_zoom() {
     z.on = false;
     UIBox *ob = dynamic_cast<UIBox *>(G.OVERLAY_MENU.get());
     static const bool off_for_tests = std::getenv("VL_NO_ZOOM") != nullptr;  // frame comparisons with the original
-    if (!ob || off_for_tests || !G.SETTINGS->get(K("vl_large_menus")).truthy()) return;
+    if (!ob || off_for_tests || !G.large_menus()) return;
     // the visible panel: the root itself is a screen-sized dimmed backdrop (padding = 15)
     Node *panel = ob->UIRoot && ob->UIRoot->children.count() ? ob->UIRoot->children.at(0) : nullptr;
     if (!panel || panel->T->w <= 0 || panel->T->h <= 0) return;
@@ -251,9 +251,14 @@ bool hidden_by_overlay(Node *v) {
 
 void draw_popup_enlarged(Node *v, float scale, const Moveable *about) { draw_popup_large(v, scale, about); }
 
+bool Globals::vita_menus() const {
+    static const bool no_zoom = std::getenv("VL_NO_ZOOM") != nullptr;  // frame comparisons with the original
+    return !no_zoom && SETTINGS && SETTINGS->get(K("vl_menu_style")).num() != 2;
+}
+
 bool Globals::large_menus() const {
     static const bool no_zoom = std::getenv("VL_NO_ZOOM") != nullptr;  // frame comparisons with the original
-    return !no_zoom && SETTINGS->get(K("vl_large_menus")).truthy();
+    return !no_zoom && SETTINGS && (vita_menus() || SETTINGS->get(K("vl_large_menus")).truthy());
 }
 
 // ------------------------------------------------------------------ Game:init / set_globals
@@ -310,6 +315,7 @@ void Globals::start_up() {
     SETTINGS->set("version", Value(VERSION));
     if (!SETTINGS->get(K("profile")).truthy()) SETTINGS->set("profile", 1);
     if (SETTINGS->get(K("vl_large_menus")).is_nil()) SETTINGS->set("vl_large_menus", true);  // Vitalatro option
+    if (SETTINGS->get(K("vl_menu_style")).is_nil()) SETTINGS->set("vl_menu_style", 1);        // Vitalatro option: the Vita menus
     if (SETTINGS->get(K("vl_auto_clocks")).is_nil()) SETTINGS->set("vl_auto_clocks", true);  // Vitalatro option (game/run.cpp)
     SETTINGS->set("paused", Value());
 
@@ -2006,7 +2012,7 @@ void Globals::draw() {
     }
     // (VL_NO_ZOOM: frame comparisons with the original)
     static const bool popups_plain = std::getenv("VL_NO_ZOOM") != nullptr;
-    const bool large_popups = !popups_plain && SETTINGS->get(K("vl_large_menus")).truthy();
+    const bool large_popups = !popups_plain && this->large_menus();
     I.POPUP.each([&](Node *v) {
         if (overlay_zoom.on && in_overlay(v)) draw_zoomed(v);
         else if (large_popups && !in_overlay(v)) draw_popup_large(v);

@@ -42,7 +42,7 @@ Back *viewed_back() { return G.GAME->get(K("viewed_back")).as<Back>(); }
 // drawn this much larger, filling the panel's width (the original's leave it half empty; New Run's
 // arrows leave less room)
 double setup_k() {
-    if (!G.large_menus()) return 1;
+    if (!G.vita_menus()) return 1;
     const std::string t = G.SETTINGS->get(K("current_setup")).to_string();
     return t == "Continue" ? 1.35 : t == "New Run" ? 1.2 : 1;
 }

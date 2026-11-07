@@ -309,6 +309,13 @@ void run_command(Request *r) {
         else if (k == "occlusion") gfx::g_occlusion = a[1] != "0" && a[1] != "false";
         else G.SETTINGS->set(Value(k), parse_value(join(a, 1)));
         finish(r, true, "");
+    } else if (c == "func") {
+        // func <name>: G.FUNCS[name](nil), e.g. options, settings, your_collection, run_info, profile_select
+        if (a.empty()) return finish(r, false, "func <name>");
+        auto it = G.FUNCS.find(a[0]);
+        if (it == G.FUNCS.end()) return finish(r, false, "no such func");
+        it->second(nullptr);
+        finish(r, true, "");
     } else if (c == "get") {
         if (a.empty()) return finish(r, false, "get <setting>");
         finish(r, true, G.SETTINGS->get(Value(a[0])).to_string());
