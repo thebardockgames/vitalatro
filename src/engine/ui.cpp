@@ -1112,6 +1112,10 @@ void UIElement::update(double) {
     }
     if (cb(config, K("button_temp")) && !cb(config, K("button_delay"))) config->set(K("button"), cv(config, K("button_temp")));
     if (button_clicked) button_clicked = false;
+    // (an element removed earlier in this update pass, e.g. the run setup's tab contents replaced by a
+    // sibling's func, runs no func: one that replaces its object would leave an orphan UIBox behind,
+    // following the removed element, which crashed the game when it moved)
+    if (REMOVED) return;
     if (cb(config, K("func"))) call_func(cv(config, K("func")), this);
     if (UIT == UIT_T) update_text();
     if (UIT == UIT_O) update_object();

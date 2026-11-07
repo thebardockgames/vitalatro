@@ -324,7 +324,9 @@ void Moveable::set_role(const RoleArgs &a) {
 }
 
 MajorInfo Moveable::get_major() {
-    if (role.role_type != RoleType::Major && role.major.get() != this && role.xy_bond != Bond::Weak &&
+    // (a removed minor's major is dropped (remove()); one still followed by its own minors stands as
+    // its own major then, instead of crashing: the Lua original keeps the reference)
+    if (role.role_type != RoleType::Major && role.major && role.major.get() != this && role.xy_bond != Bond::Weak &&
         role.r_bond != Bond::Weak) {
         if (!frame_major_valid || G.REFRESH_FRAME_MAJOR_CACHE) {
             MajorInfo m = role.major->get_major();

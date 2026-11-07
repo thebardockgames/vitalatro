@@ -69,6 +69,7 @@ int max_stake_of_viewed() {
 Func *func(std::function<Value(const Value &)> f) { return new Func(std::move(f)); }
 // e.config.object:remove(); e.config.object = UIBox{definition, config = {offset 0, align, parent = e}}
 void replace_object(UIElement *e, const TableRef &def, const char *align) {
+    if (e->REMOVED) return;  // (its new object would never be removed)
     if (Node *o = e->config->get(K("object")).as<Node>()) o->remove();
     TableRef cfg = vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}, {"parent", obj(e)}});
     if (align) cfg->set("align", align);
