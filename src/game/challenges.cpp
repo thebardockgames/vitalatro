@@ -1,5 +1,6 @@
 // Challenges (UI_definitions.lua G.UIDEF.challenges: the run setup's Challenges tab).
 #include <algorithm>
+#include <functional>
 #include <map>
 
 #include "core/lua_sort.h"
@@ -12,6 +13,7 @@
 #include "game/challenges.h"
 #include "game/button_callbacks.h"
 #include "game/card.h"
+#include "game/card_ui.h"
 #include "game/functions.h"
 #include "game/g.h"
 #include "game/sound.h"
@@ -39,6 +41,31 @@ Value transparent_multiline_text(const TableRef &desc_nodes) {
     return node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}}), t);
 }
 
+// ---- Vitalatro layout variants (G.ui_variant(): 2 = one column / XL, 3 = tabs / pages, 4 = list + detail)
+int uiv() { return G.ui_variant(); }
+// scales a node tree: its text scales and its container sizes
+void scale_tree(const Value &n, double f) {
+    if (!n.is_table()) return;
+    if (Table *c = n.get(K("config")).table()) {
+        for (const char *k : {"scale", "minw", "maxw", "minh", "maxh"}) {
+            const Value v = c->get(Value(intern(k)));
+            if (v.is_num()) c->set(k, v.num() * f);
+        }
+        if (n.get(K("n")).num() == UIT_B)
+            for (const char *k : {"w", "h"})
+                if (c->get(Value(intern(k))).is_num()) c->set(k, c->get(Value(intern(k))).num() * f);
+    }
+    const Value kids = n.get(K("nodes"));
+    if (kids.is_table())
+        for (int i = 1; i <= kids.table()->len(); i++) scale_tree(kids.table()->get(i), f);
+}
+Value text_node(const Value &text, double scale, const Value &colour) {
+    return node(UIT_T, vl::T({{"text", text}, {"scale", scale}, {"colour", colour}, {"shadow", true}}));
+}
+TableRef root_of(const TableRef &nodes, double padding = 0, const Value &colour = Value()) {
+    return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", padding}, {"colour", colour.truthy() ? colour : col("CLEAR")}}), nodes).table());
+}
+
 TableRef locked_root(const char *key, const Value &vars) {
     TableRef loc_nodes = new_table();
     localize(vl::T({{"type", "descriptions"}, {"key", key}, {"set", "Other"}, {"nodes", Value(loc_nodes)}, {"vars", vars}, {"default_col", col("WHITE")}}));
@@ -47,6 +74,12 @@ TableRef locked_root(const char *key, const Value &vars) {
                         .table());
 }
 }  // namespace
+
+// the shared helpers of the layout variants (run_setup.cpp)
+Value vl_pager(const std::string &id, int pages, std::function<TableRef(int)> page_fn, double cycle_w, double cycle_scale);
+Value vl_detail_slot(const std::string &list, std::function<TableRef(int)> detail_fn, int first);
+Value vl_list_item(const std::string &list, int i, const TableRef &label_nodes, double minw, double minh, const Value &colour, bool snap);
+void vl_detail_show(const std::string &list, int i);
 
 // G.UIDEF.challenges(from_game_over)
 TableRef challenges_overview(bool from_game_over) {
@@ -83,6 +116,29 @@ TableRef challenges_overview(bool from_game_over) {
     TableRef button = vl::T({{"label", Value(A({localize("b_new_challenge")}))}, {"button", "challenge_list"}, {"minw", 4}, {"scale", 0.4}, {"minh", 0.6}});
     if (from_game_over) button->set("id", "from_game_over");
     // (G.F_DAILIES is off)
+    if (uiv() >= 2) {
+        // B: the box larger; C: larger, each bar's text above it; D: the button | the bars, side by side
+        const int v = uiv();
+        Value title = node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}), A({text_node(localize("k_challenge_mode"), 0.4, ui_col("TEXT_LIGHT"))}));
+        Value but = node(UIT_R, vl::T({{"align", "cm"}, {"minw", v == 4 ? 4.6 : 8.5}, {"minh", 1.5}, {"padding", 0.2}}), A({Value(UIBox_button(button))}));
+        auto labeled = [&](const char *ref_value, const Value &filled, const char *key, const Value &a) {
+            Value b = bar(ref_value, filled, key, a);
+            if (v != 3) return b;
+            // (C: the text above a thin bar)
+            Value text = b.get(K("nodes")).get(1).get(K("nodes")).get(1);
+            b.table()->set("nodes", Value(new_table()));
+            b.get(K("config")).table()->set("minh", 0.3);
+            return node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), A({node(UIT_R, vl::T({{"align", "cm"}}), A({text})), b}));
+        };
+        Value b1 = labeled("unlocked", col("FILTER"), "unlocked", ch_tab->get(K("unlocked")));
+        Value b2 = labeled("comp", Value(adjust_alpha(col("GREEN"), 0.5f)), "completed", Value((double)comp));
+        Value box = v == 4 ? node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"r", 0.1}, {"colour", col("BLACK")}}),
+                                  A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}}), A({title, but})),
+                                     node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}, {"r", 0.1}, {"colour", col("L_BLACK")}}), A({b1, b2}))}))
+                           : node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"r", 0.1}, {"colour", col("BLACK")}}), A({title, but, b1, b2}));
+        scale_tree(box, v == 2 ? 1.6 : v == 3 ? 1.45 : 1.4);
+        return root_of(A({box}), 0.1);
+    }
     return TableRef(
         node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.1}, {"colour", col("CLEAR")}, {"minh", 8}, {"minw", 7}}),
              A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"r", 0.1}, {"colour", col("BLACK")}}),
@@ -96,6 +152,7 @@ TableRef challenges_overview(bool from_game_over) {
 
 TableRef challenge_list_page(int page);
 TableRef challenge_description_tab(const Value &args);
+TableRef challenge_description_variant(const Value &id);
 
 // the run setup's Challenges tab entry
 TableRef challenges_tab(bool from_game_over, bool chosen) {
@@ -222,8 +279,10 @@ void BlindChipSprite::hover() {
             float r = 0.02f;
             juice_up(0.05f, &r);
             play_sound("chips1", (float)(lua_math.random() * 0.1 + 0.55), 0.12f);
-            config->set("h_popup", Value(create_UIBox_blind_popup(blind, discovered)));
-            config->set("h_popup_config", Value(vl::T({{"align", "cl"}, {"offset", Value(vl::T({{"x", -0.1}, {"y", 0}}))}, {"parent", Value((Object *)this)}})));
+            if (!config->get(K("vl_no_popup")).truthy()) {  // (the layout variants' D shows it in its own pane)
+                config->set("h_popup", Value(create_UIBox_blind_popup(blind, discovered)));
+                config->set("h_popup_config", Value(vl::T({{"align", "cl"}, {"offset", Value(vl::T({{"x", -0.1}, {"y", 0}}))}, {"parent", Value((Object *)this)}})));
+            }
             Node::hover();
             if (Node *alert = children.get("alert")) {
                 alert->remove();
@@ -259,6 +318,8 @@ BlindChipSprite::BlindChipSprite(float x, float y, float w, float h, Atlas *a, S
 
 namespace {
 const double kPageSize = 10;  // G.CHALLENGE_PAGE_SIZE
+// (the layout variants: fewer, larger entries a page)
+double page_size() { return uiv() == 2 ? 6 : uiv() == 3 ? 5 : kPageSize; }
 
 Value text_rows(const char *key, const Value &vars, const Value &default_col = Value()) {
     TableRef args = vl::T({{"type", "text"}, {"key", key}, {"vars", vars.truthy() ? vars : Value(new_table())}});
@@ -334,14 +395,36 @@ TableRef challenge_description_tab(const Value &args) {
             }
         if (start_rules->len() == 0) start_rules->push(row_of(text_rows("ch_m_none", Value())));
         if (game_rules->len() == 0) game_rules->push(row_of(text_rows("ch_c_none", Value())));
-        auto list = [](const char *title, double minw, const TableRef &rows, double maxw) {
-            TableRef body = vl::T({{"align", "cm"}, {"minh", 4.1}, {"minw", minw}, {"padding", 0.05}, {"r", 0.1}, {"colour", col("WHITE")}});
+        const int v = uiv();
+        if (v >= 2) {
+            // (the layout variants: the rules' texts larger)
+            const double f = v == 2 ? 1.5 : 1.3;
+            for (Table *t : {game_rules.get(), start_rules.get()})
+                for (int k = 1; k <= t->len(); k++) {
+                    scale_tree(t->get(k), f);
+                    if (Table *kids = t->get(k).get(K("nodes")).table())
+                        for (int j = 1; j <= kids->len(); j++) scale_tree(kids->get(j), 1);
+                }
+        }
+        auto list = [v](const char *title, double minw, const TableRef &rows, double maxw) {
+            TableRef body = vl::T({{"align", "cm"}, {"minh", v == 2 ? 2 : v >= 3 ? 4.6 : 4.1}, {"minw", minw}, {"padding", 0.05}, {"r", 0.1}, {"colour", col("WHITE")}});
             if (maxw > 0) body->set("maxw", maxw);
             return node(UIT_C, vl::T({{"align", "cm"}, {"minw", 3}, {"r", 0.1}, {"colour", col("BLUE")}}),
                         A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.08}, {"minh", 0.6}}),
-                                A({node(UIT_T, vl::T({{"text", localize(title)}, {"scale", 0.4}, {"colour", ui_col("TEXT_LIGHT")}, {"shadow", true}}))})),
+                                A({node(UIT_T, vl::T({{"text", localize(title)}, {"scale", v >= 2 ? 0.48 : 0.4}, {"colour", ui_col("TEXT_LIGHT")}, {"shadow", true}}))})),
                            node(UIT_R, body, rows)}));
         };
+        if (v == 2 || v == 3)
+            return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}}),
+                                 A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"colour", col("L_BLACK")}, {"r", 0.1}}),
+                                         A({node(UIT_R, vl::T({{"align", "cm"}}), A({list("k_custom_rules", 10.6, game_rules, 10.6)})),
+                                            node(UIT_R, vl::T({{"align", "cm"}}), A({list("k_game_modifiers", 10.6, start_rules, 0)}))}))}))
+                                .table());
+        if (v == 4)
+            return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}}),
+                                 A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}, {"colour", col("L_BLACK")}, {"r", 0.1}, {"minw", 3}}),
+                                         A({list("k_custom_rules", 6.4, game_rules, 6.4), list("k_game_modifiers", 4.6, start_rules, 0)}))}))
+                                .table());
         return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}}),
                              A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}, {"colour", col("L_BLACK")}, {"r", 0.1}, {"minw", 3}}),
                                      A({list("k_custom_rules", 6.8, game_rules, 6.7), list("k_game_modifiers", 4.2, start_rules, 0)}))}))
@@ -434,6 +517,62 @@ TableRef challenge_description_tab(const Value &args) {
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0}, {"colour", col("BLACK")}, {"r", 0.1}, {"minw", 11.4}, {"minh", 4.2}}), deck_tables).table());
 }
 
+// the jokers / consumables / vouchers a challenge starts with (card size js)
+Value challenge_cards_row(const Value &challenge, float js) {
+    const Value jl = get_challenge_rule(challenge, "modifiers", "joker_limit"), cl = get_challenge_rule(challenge, "modifiers", "consumable_limit");
+    auto *jokers = new CardArea(0, 0, 10 * js, 0.6f * G.CARD_H * js / 0.6f,
+                                vl::T({{"card_limit", jl.truthy() ? jl : Value(5)}, {"card_w", js * G.CARD_W}, {"type", "title_2"}, {"highlight_limit", 0}}));
+    if (Table *j = fld(challenge, "jokers").table())
+        for (int k = 1; k <= j->len(); k++) {
+            Card *c = challenge_card(j->get(k), js);
+            if (fld(j->get(k), "pinned").truthy()) c->pinned = true;
+            jokers->emplace(c);
+        }
+    auto *consumeables = new CardArea(0, 0, 3 * js, 0.6f * G.CARD_H * js / 0.6f,
+                                      vl::T({{"card_limit", cl.truthy() ? cl : Value(2)}, {"card_w", js * G.CARD_W}, {"type", "title_2"}, {"spread", true}, {"highlight_limit", 0}}));
+    if (Table *c = fld(challenge, "consumeables").table())
+        for (int k = 1; k <= c->len(); k++) consumeables->emplace(challenge_card(c->get(k), js));
+    auto *vouchers = new CardArea(0, 0, 3 * js, 0.6f * G.CARD_H * js / 0.6f, vl::T({{"card_w", js * G.CARD_W}, {"type", "title_2"}, {"spread", true}, {"highlight_limit", 0}}));
+    if (Table *v = fld(challenge, "vouchers").table())
+        for (int k = 1; k <= v->len(); k++) vouchers->emplace(challenge_card(v->get(k), js));
+    return node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}),
+                A({card_column("k_jokers_cap", 0.5, jokers, 5 * js / 0.6), card_column("k_cap_consumables", 0.3, consumeables, 0),
+                   card_column("k_vouchers_cap", 0.33, vouchers, 0)}));
+}
+
+// the layout variants of the challenge description: B: the cards on a 4th tab, the rules in one
+// column; C / D: as the original, the texts larger (D: the list shows the focused challenge)
+TableRef challenge_description_variant(const Value &id) {
+    const Value challenge = G.CHALLENGES->get(id);
+    const int v = uiv();
+    auto tab = [&](const char *label, const char *t, bool chosen) {
+        TableRef e = vl::T({{"label", localize(label)},
+                            {"tab_definition_function", Value((Object *)new Func([](const Value &a) {
+                                 if (fld(a, "_tab").equals("Cards"))
+                                     return Value(TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}, {"minh", 4}}),
+                                                                A({challenge_cards_row(G.CHALLENGES->get(fld(a, "_id")), 0.75f)}))
+                                                               .table()));
+                                 return Value(challenge_description_tab(a));
+                             }))},
+                            {"tab_definition_function_args", Value(vl::T({{"_id", id}, {"_tab", t}}))}});
+        if (chosen) e->set("chosen", true);
+        return Value(e);
+    };
+    TableRef tabs = A({tab("b_rules", "Rules", true), tab("b_restrictions", "Restrictions", false), tab("b_deck", "Deck", false)});
+    if (v == 2) tabs->push(tab("b_jokers", "Cards", false));
+    TableRef nodes = new_table();
+    if (v != 2) nodes->push(challenge_cards_row(challenge, 0.55f));
+    nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
+                     A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", v == 2 ? 6.6 : 5.2}, {"padding", 0}, {"text_scale", 0.42}, {"scale", 0.95}, {"no_shoulders", true},
+                                                 {"no_loop", true}})))})));
+    nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.9}}),
+                     A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"minh", 0.7}, {"minw", 9}, {"r", 0.1}, {"hover", true}, {"colour", col("BLUE")},
+                                           {"button", "start_challenge_run"}, {"shadow", true}, {"id", id}}),
+                             A({node(UIT_T, vl::T({{"text", localize("b_play_cap")}, {"scale", 0.55}, {"colour", ui_col("TEXT_LIGHT")}, {"func", "set_button_pip"},
+                                                   {"focus_args", Value(vl::T({{"button", "x"}, {"set_button_pip", true}}))}}))}))})));
+    return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"r", 0.1}, {"colour", col("BLACK")}}), nodes).table());
+}
+
 // G.UIDEF.challenge_description(_id, daily, is_row)
 TableRef challenge_description(const Value &id, bool is_row) {
     const Value challenge = G.CHALLENGES->get(id);
@@ -441,6 +580,7 @@ TableRef challenge_description(const Value &id, bool is_row) {
         return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"minh", 8.82}, {"minw", 11.5}, {"r", 0.1}}),
                              A({node(UIT_T, vl::T({{"text", localize("ph_select_challenge")}, {"scale", 0.3}, {"colour", ui_col("TEXT_LIGHT")}}))}))
                             .table());
+    if (uiv() >= 2 && !is_row) return challenge_description_variant(id);
     const float js = 0.6f;
     const Value jl = get_challenge_rule(challenge, "modifiers", "joker_limit"), cl = get_challenge_rule(challenge, "modifiers", "consumable_limit");
     auto *jokers = new CardArea(0, 0, 10 * js, 0.6f * G.CARD_H,
@@ -493,7 +633,7 @@ TableRef challenge_list_page(int page) {
     const Value completed = fld(p->get(K("challenge_progress")), "completed");
     const double unlocked = p->get(K("challenges_unlocked")).num();
     for (int k = 1; k <= G.CHALLENGES->len(); k++) {
-        if (!(k > kPageSize * page && k <= kPageSize * (page + 1))) continue;
+        if (!(k > page_size() * page && k <= page_size() * (page + 1))) continue;
         const Value v = G.CHALLENGES->get(k);
         auto *fe = dynamic_cast<UIElement *>(G.CONTROLLER->focused.target.get());
         if (fe && fe->config->get(K("id")).equals("challenge_page")) snapped = true;
@@ -505,16 +645,19 @@ TableRef challenge_list_page(int page) {
             sp.x = 1;
             check->push(node(UIT_O, vl::T({{"object", Value((Object *)new Sprite(0, 0, 0.4f, 0.4f, &G.ASSET_ATLAS["icons"], sp))}})));
         }
-        list->push(node(UIT_R, vl::T({{"align", "cm"}}),
-                        A({node(UIT_C, vl::T({{"align", "cl"}, {"minw", 0.8}}), A({node(UIT_T, vl::T({{"text", Value(std::to_string(k))}, {"scale", 0.4}, {"colour", col("WHITE")}}))})),
+        const int uv = uiv();
+        const double bs = uv == 2 ? 0.5 : uv == 3 ? 0.56 : 0.4, bw = uv == 2 ? 5 : uv == 3 ? 5.4 : 4, bh = uv == 2 ? 0.75 : uv == 3 ? 0.9 : 0.6;
+        list->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", uv == 3 ? 0.04 : 0}}),
+                        A({node(UIT_C, vl::T({{"align", "cl"}, {"minw", 0.8}}), A({node(UIT_T, vl::T({{"text", Value(std::to_string(k))}, {"scale", bs}, {"colour", col("WHITE")}}))})),
                            Value(UIBox_button(vl::T({{"id", k},
                                                      {"col", true},
                                                      {"label", Value(A({open ? localize(fld(v, "id").to_string(), "challenge_names") : localize("k_locked")}))},
                                                      {"button", open ? "change_challenge_description" : "nil"},
                                                      {"colour", open ? col("RED") : col("GREY")},
-                                                     {"minw", 4},
-                                                     {"scale", 0.4},
-                                                     {"minh", 0.6},
+                                                     {"minw", bw},
+                                                     {"scale", bs},
+                                                     {"minh", bh},
+                                                     {"func", uv == 4 && open ? Value("vl_challenge_focus") : Value()},
                                                      {"focus_args", Value(vl::T({{"snap_to", !snapped}}))}}))),
                            node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.05}, {"minw", 0.6}}),
                                 A({node(UIT_C, vl::T({{"minh", 0.4}, {"minw", 0.4}, {"emboss", 0.05}, {"r", 0.1}, {"colour", done ? col("GREEN") : col("BLACK")}}), check)}))})));
@@ -526,7 +669,7 @@ TableRef challenge_list_page(int page) {
 // G.UIDEF.challenge_list(from_game_over)
 TableRef challenge_list() {
     const int n = G.CHALLENGES->len();
-    const int pages = (int)std::ceil(n / kPageSize);
+    const int pages = (int)std::ceil(n / page_size());
     TableRef options = new_table();
     for (int i = 1; i <= pages; i++) options->push(Value(localize("k_page").to_string() + " " + std::to_string(i) + "/" + std::to_string(pages)));
     G.E_MANAGER->add_event(ev_immediate([] {
@@ -553,7 +696,7 @@ TableRef challenge_list() {
                                        node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}),
                                             A({node(UIT_T, vl::T({{"text", localize(vl::T({{"type", "variable"}, {"key", "challenges_completed"},
                                                                                            {"vars", Value(A({Value((double)comp), Value((double)n)}))}}))},
-                                                                  {"scale", 0.4},
+                                                                  {"scale", uiv() >= 2 ? 0.45 : 0.4},
                                                                   {"colour", col("WHITE")}}))}))})),
                                node(UIT_C, vl::T({{"align", "cm"}, {"minh", 9}, {"minw", 11.5}}),
                                     A({node(UIT_O, vl::T({{"id", "challenge_area"}, {"object", Value((Object *)new Moveable(0, 0, 0, 0))}}))}))}))}}));
@@ -580,8 +723,83 @@ std::vector<Value> sorted_by_order(Table *pool) {
 }
 }  // namespace
 
+namespace {
+Value tag_name(const Value &v) {
+    return fld(v, "discovered").truthy() ? localize(vl::T({{"type", "name_text"}, {"set", "Tag"}, {"key", fld(v, "key")}})) : localize("k_not_discovered");
+}
+// a tag's UI (its sprite) of size sz; newly discovered ones get their alert
+Value tag_ui(const Value &v, float sz, std::vector<Ref<Moveable>> *alerts) {
+    Tag *t = new Tag(fld(v, "key"), true);
+    if (!fld(v, "discovered").truthy()) t->hide_ability = true;
+    TagSprite *sp = nullptr;
+    TableRef ui = t->generate_UI(sz, &sp);
+    if (alerts && fld(v, "discovered").truthy() && !fld(v, "alerted").truthy()) alerts->push_back(Ref<Moveable>(sp));
+    return Value(ui);
+}
+}  // namespace
+
+// the layout variants of the collection's tags: B: larger, 12 a page; C: 8 a page with their
+// names; D: a list of the names + the chosen tag and its description, big
+TableRef your_collection_tags_variant() {
+    const int v = uiv();
+    std::vector<Value> tag_tab = sorted_by_order(G.P_TAGS.get());
+    Value contents;
+    if (v == 4) {
+        TableRef c1 = new_table(), c2 = new_table();
+        const int half = ((int)tag_tab.size() + 1) / 2;
+        for (int k = 1; k <= (int)tag_tab.size(); k++)
+            (k <= half ? c1 : c2)
+                ->push(vl_list_item("tags", k, A({node(UIT_T, vl::T({{"text", tag_name(tag_tab[k - 1])}, {"scale", 0.36}, {"colour", ui_col("TEXT_LIGHT")}, {"shadow", true}}))}),
+                                    3.3, 0.42, fld(tag_tab[k - 1], "discovered").truthy() ? col("RED") : col("GREY"), k == 1));
+        auto detail = [tag_tab](int k) {
+            const Value &v = tag_tab[k - 1];
+            Tag *t = new Tag(fld(v, "key"), true);
+            if (!fld(v, "discovered").truthy()) t->hide_ability = true;
+            TagSprite *sp = nullptr;
+            TableRef ui = t->generate_UI(1.6f, &sp);
+            t->get_uibox_table(sp);
+            TableRef pop = sp && sp->ability_UIBox_table ? card_h_popup(sp->ability_UIBox_table, Value(sp->config)) : TableRef();
+            TableRef rows = A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}), A({Value(ui)}))});
+            if (pop) {
+                scale_tree(Value(pop), 1.45);
+                rows->push(node(UIT_R, vl::T({{"align", "cm"}}), A({node(UIT_O, vl::T({{"object", Value((Object *)new UIBox(pop, vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}})))}}))})));
+            }
+            return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}, {"padding", 0.15}, {"minw", 6.5}, {"minh", 6.2}}), rows).table());
+        };
+        contents = node(UIT_R, vl::T({{"align", "cm"}}),
+                        A({node(UIT_C, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}, {"padding", 0.08}}),
+                                A({node(UIT_R, vl::T({{"align", "cm"}}),
+                                        A({node(UIT_C, vl::T({{"align", "tm"}, {"padding", 0.03}}), c1), node(UIT_C, vl::T({{"align", "tm"}, {"padding", 0.03}}), c2)}))})),
+                           node(UIT_C, vl::T({{"align", "cm"}, {"minw", 0.15}}), new_table()), node(UIT_C, vl::T({{"align", "cm"}}), A({vl_detail_slot("tags", detail, 1)}))}));
+    } else {
+        const int per = v == 2 ? 12 : 8, per_row = 4, pages = (int)std::ceil(tag_tab.size() / (double)per);
+        auto page = [tag_tab, v, per, per_row](int p) {
+            std::vector<Ref<Moveable>> alerts;
+            TableRef rows = new_table(), row = new_table();
+            for (int k = (p - 1) * per; k < std::min((int)tag_tab.size(), p * per); k++) {
+                TableRef cell = A({node(UIT_R, vl::T({{"align", "cm"}}), A({tag_ui(tag_tab[k], v == 2 ? 1.25f : 1.05f, &alerts)}))});
+                if (v == 3)
+                    cell->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.6}}),
+                                    A({node(UIT_T, vl::T({{"text", tag_name(tag_tab[k])}, {"scale", 0.42}, {"colour", col("WHITE")}, {"shadow", true}}))})));
+                row->push(node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}, {"minw", v == 3 ? 2.8 : 0}}), cell));
+                if (row->len() == per_row) {
+                    rows->push(node(UIT_R, vl::T({{"align", "cm"}}), row));
+                    row = new_table();
+                }
+            }
+            if (row->len() > 0) rows->push(node(UIT_R, vl::T({{"align", "cm"}}), row));
+            alert_later(alerts);
+            return TableRef(node(UIT_ROOT, vl::T({{"align", "tm"}, {"colour", col("BLACK")}, {"r", 0.1}, {"padding", 0.1}, {"emboss", 0.05}, {"minh", v == 2 ? 4.7 : 4.0}}), rows)
+                                .table());
+        };
+        contents = vl_pager("vl_tags", pages, page, 4, 0.9);
+    }
+    return create_UIBox_generic_options(vl::T({{"back_func", "your_collection"}, {"contents", Value(A({contents}))}}));
+}
+
 // create_UIBox_your_collection_tags()
 TableRef create_UIBox_your_collection_tags() {
+    if (uiv() >= 2) return your_collection_tags_variant();  // (Vitalatro: the layout variants)
     TableRef tag_matrix[4] = {new_table(), new_table(), new_table(), new_table()};
     std::vector<Ref<Moveable>> tags_to_be_alerted;
     std::vector<Value> tag_tab = sorted_by_order(G.P_TAGS.get());
@@ -605,8 +823,118 @@ TableRef create_UIBox_your_collection_tags() {
                                     A({node(UIT_C, vl::T({{"align", "cm"}}), A({node(UIT_R, vl::T({{"align", "cm"}}), rows)}))}))}))}}));
 }
 
+namespace {
+// the collection's ante table: ante and base score, in `cols` columns, text scale ts
+Value ante_table(double ts, int cols) {
+    const double furthest = fld(fld(Value(profile()), "high_scores"), "furthest_ante").get(K("amt")).num();
+    const int n = (int)std::min(16.0, std::max(16.0, furthest)), per = (n + cols - 1) / cols;
+    TableRef columns = new_table();
+    for (int c = 0; c < cols; c++) {
+        TableRef rows = A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}),
+                                A({node(UIT_C, vl::T({{"align", "cl"}, {"minw", 5 * ts}, {"maxw", 5 * ts}}),
+                                        A({node(UIT_T, vl::T({{"text", localize("k_ante_cap")}, {"scale", ts * 0.75}, {"colour", Value(lighten(col("FILTER"), 0.2f))}, {"shadow", true}}))})),
+                                   node(UIT_C, vl::T({{"align", "cr"}, {"minw", 3.4 * ts}}),
+                                        A({node(UIT_T, vl::T({{"text", localize("k_base_cap")}, {"scale", ts * 0.75}, {"colour", Value(lighten(col("RED"), 0.2f))}, {"shadow", true}}))}))}))});
+        for (int i = c * per + 1; i <= std::min(n, (c + 1) * per); i++) {
+            auto *chip = new Sprite(0, 0, (float)(0.45 * ts), (float)(0.45 * ts), &G.ASSET_ATLAS[G.SETTINGS->get(K("colourblind_option")).truthy() ? "ui_2" : "ui_1"], SpritePos{});
+            chip->states.drag.can = false;
+            rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}}),
+                            A({node(UIT_C, vl::T({{"align", "cm"}, {"minw", 1.6 * ts}}),
+                                    A({node(UIT_T, vl::T({{"text", Value((double)i)}, {"scale", ts}, {"colour", col("FILTER")}, {"shadow", true}}))})),
+                               node(UIT_C, vl::T({{"align", "cr"}, {"minw", 6.8 * ts}}),
+                                    A({node(UIT_O, vl::T({{"object", Value((Object *)chip)}})), node(UIT_C, vl::T({{"align", "cm"}, {"minw", 0.05}, {"minh", 0.01}}), new_table()),
+                                       node(UIT_T, vl::T({{"text", Value(number_format(Value(get_blind_amount(i))))},
+                                                          {"scale", ts},
+                                                          {"colour", i <= furthest ? col("RED") : col("JOKER_GREY")},
+                                                          {"shadow", true}}))}))})));
+        }
+        columns->push(node(UIT_C, vl::T({{"align", "tm"}, {"padding", 0.05}}), rows));
+    }
+    return node(UIT_C, vl::T({{"align", "cm"}, {"r", 0.1}, {"colour", col("L_BLACK")}, {"padding", 0.1}}), A({node(UIT_R, vl::T({{"align", "tm"}}), columns)}));
+}
+// the blind chips, `per_row` a row, size sz (D: focusing one shows it in the "blinds" detail)
+Value blind_grid(float sz, int per_row, bool detail) {
+    std::vector<Ref<Moveable>> alerts;
+    std::vector<Value> blind_tab = sorted_by_order(G.P_BLINDS.get());
+    TableRef rows = new_table(), row = new_table();
+    for (int k = 1; k <= (int)blind_tab.size(); k++) {
+        const Value &v = blind_tab[k - 1];
+        const bool discovered = fld(v, "discovered").truthy();
+        const Value p = discovered ? fld(v, "pos") : fld(G.b_undiscovered, "pos");
+        SpritePos sp;
+        sp.x = (float)fld(p, "x").num();
+        sp.y = (float)fld(p, "y").num();
+        auto *chip = new BlindChipSprite(0, 0, sz, sz, &G.ANIMATION_ATLAS["blind_chips"], sp, v);
+        chip->discovered = discovered;
+        chip->config->set("force_focus", true);
+        if (detail) chip->config->set("vl_no_popup", true);
+        if (k == 1) {
+            Ref<Moveable> first(chip);
+            G.E_MANAGER->add_event(ev_immediate([first] {
+                G.CONTROLLER->snap_to(first.get());
+                return true;
+            }));
+        }
+        if (discovered && !fld(v, "alerted").truthy()) alerts.push_back(Ref<Moveable>(chip));
+        TableRef cfg = vl::T({{"object", Value((Object *)chip)}, {"focus_with_object", true}});
+        if (detail) {
+            cfg->set("func", "vl_blind_focus");
+            cfg->set("vl_idx", (double)k);
+        }
+        row->push(node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.08}}), A({node(UIT_O, cfg)})));
+        if (row->len() == per_row) {
+            rows->push(node(UIT_R, vl::T({{"align", "cm"}}), row));
+            row = new_table();
+        }
+    }
+    if (row->len() > 0) rows->push(node(UIT_R, vl::T({{"align", "cm"}}), row));
+    alert_later(alerts);
+    return node(UIT_C, vl::T({{"align", "cm"}}), rows);
+}
+}  // namespace
+
+// the layout variants of the collection's blinds: B: the chips | the ante table in two columns,
+// larger; C: tabs (the chips, the ante table); D: the chips | the focused blind big + the antes
+TableRef your_collection_blinds_variant(const char *exit) {
+    const int v = uiv();
+    Value contents;
+    auto box = [](const TableRef &nodes) {
+        return node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"colour", col("BLACK")}, {"padding", 0.1}, {"emboss", 0.05}}), nodes);
+    };
+    if (v == 2) {
+        contents = box(A({ante_table(0.55, 2), node(UIT_C, vl::T({{"align", "cm"}, {"minw", 0.1}}), new_table()), blind_grid(1.15f, 5, false)}));
+    } else if (v == 3) {
+        auto tab = [](const char *label, bool chosen, int which) {
+            TableRef t = vl::T({{"label", localize(label)},
+                                {"tab_definition_function", Value((Object *)new Func([which](const Value &) {
+                                     Value n = which == 1 ? blind_grid(1.45f, 6, false) : ante_table(0.72, 2);
+                                     return Value(TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}, {"padding", 0.1}, {"minh", 7.6}, {"minw", 10}}),
+                                                                A({n}))
+                                                               .table()));
+                                 }))}});
+            if (chosen) t->set("chosen", true);
+            return Value(t);
+        };
+        contents = Value(create_tabs(vl::T({{"tabs", Value(A({tab("b_blinds", true, 1), tab("k_ante", false, 2)}))}, {"snap_to_nav", true}, {"text_scale", 0.5}})));
+    } else {
+        std::vector<Value> blind_tab = sorted_by_order(G.P_BLINDS.get());
+        auto detail = [blind_tab](int k) {
+            const Value &b = blind_tab[k - 1];
+            TableRef pop = create_UIBox_blind_popup(b, fld(b, "discovered").truthy());
+            scale_tree(Value(pop), 1.5);
+            return pop;
+        };
+        contents = box(A({blind_grid(1.0f, 5, true), node(UIT_C, vl::T({{"align", "cm"}, {"minw", 0.1}}), new_table()),
+                          node(UIT_C, vl::T({{"align", "cm"}}),
+                               A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 3.9}}), A({vl_detail_slot("blinds_coll", detail, 1)})),
+                                  node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), A({ante_table(0.42, 2)}))}))}));
+    }
+    return create_UIBox_generic_options(vl::T({{"back_func", exit ? exit : "your_collection"}, {"contents", Value(A({contents}))}}));
+}
+
 // create_UIBox_your_collection_blinds(exit)
 TableRef create_UIBox_your_collection_blinds(const char *exit) {
+    if (uiv() >= 2) return your_collection_blinds_variant(exit);  // (Vitalatro: the layout variants)
     TableRef blind_matrix[6] = {new_table(), new_table(), new_table(), new_table(), new_table(), new_table()};
     std::vector<Ref<Moveable>> blinds_to_be_alerted;
     std::vector<Value> blind_tab = sorted_by_order(G.P_BLINDS.get());
@@ -686,6 +1014,16 @@ void register_challenge_callbacks() {
         G.SETTINGS->set("paused", true);
         overlay_menu(challenge_list());
         if (e && e->config->get(K("id")).equals("from_game_over") && G.OVERLAY_MENU) dynamic_cast<UIBox *>(G.OVERLAY_MENU.get())->config->set("no_esc", true);
+    };
+    F["vl_blind_focus"] = [](UIElement *e) {
+        Node *o = e->config->get(K("object")).as<Node>();
+        if (o && (G.CONTROLLER->focused.target.get() == o || G.CONTROLLER->focused.target.get() == e || (o->states.hover.is && G.CONTROLLER->is_cursor_down) ||
+                  (o->states.hover.is && !G.CONTROLLER->HID.touch)))
+            vl_detail_show("blinds_coll", (int)e->config->get(K("vl_idx")).num());
+    };
+    F["vl_challenge_focus"] = [](UIElement *e) {
+        if (G.CONTROLLER->focused.target.get() == e || (e->states.hover.is && G.CONTROLLER->HID.touch && G.CONTROLLER->is_cursor_down))
+            G.FUNCS["change_challenge_description"](e);
     };
     F["change_challenge_description"] = [](UIElement *e) {
         auto *ov = dynamic_cast<UIBox *>(G.OVERLAY_MENU.get());
