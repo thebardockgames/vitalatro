@@ -32,7 +32,7 @@ TableRef viewed_collab_option();        // G.UIDEF.viewed_collab_option
 TableRef create_UIBox_customize_deck();
 TableRef custom_deck_tab(std::string_view suit);  // G.UIDEF.custom_deck_tab
 double score_number_scale(double scale, const Value &amt);
-TableRef create_progress_box(const Value &profile_progress, bool smaller);
+TableRef create_progress_box(const Value &profile_progress, bool smaller, double k = 1);  // (k: larger, layout variants)
 TableRef create_UIBox_high_scores();
 TableRef create_UIBox_usage(const Value &args);
 TableRef usage_tabs();  // G.UIDEF.usage_tabs
