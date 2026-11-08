@@ -22,6 +22,21 @@ Value col(const char *n) { return G.colour(n); }
 Value ui_col(const char *n) { return fld(G.colour("UI"), n); }
 Value obj(Object *o) { return Value(o); }
 
+// scales a node tree: its text scales and its container sizes (the layout variants)
+void scale_tree(const Value &n, double f) {
+    if (!n.is_table()) return;
+    if (Table *c = n.get(K("config")).table()) {
+        for (const char *k : {"scale", "minw", "maxw", "minh", "maxh"}) {
+            const Value v = c->get(Value(intern(k)));
+            if (v.is_num()) c->set(k, v.num() * f);
+        }
+    }
+    const Value kids = n.get(K("nodes"));
+    if (kids.is_table())
+        for (int i = 1; i <= kids.table()->len(); i++) scale_tree(kids.table()->get(i), f);
+}
+Value cm(int uit, const TableRef &nodes, double padding = 0) { return node(uit, vl::T({{"align", "cm"}, {"padding", padding}}), nodes); }
+
 // G.E_MANAGER:add_event(Event({timer = 'REAL', blockable = false, blocking = false, trigger = 'after', delay = d, func = f}))
 void real_event(double delay, std::function<bool()> f) {
     EventConfig e = delay > 0 ? ev_after(delay, std::move(f)) : ev_immediate(std::move(f));
@@ -113,6 +128,26 @@ TableRef create_UIBox_card_unlock(const Value &card_center) {
                                              {"scale", 0.8}})));
     Value desc = desc_from_rows(card->generate_UIBox_unlock_table(true)->get(K("main")));
 
+    // (Vitalatro, the layout variants: B: one column, the description larger; C: the title and the
+    // card | the description; D: the card | the title and the description, larger still)
+    const int v = G.ui_variant();
+    if (v >= 2) {
+        scale_tree(desc, v == 2 ? 1.6 : v == 3 ? 1.5 : 1.75);
+        Value titles = cm(UIT_R, A({cm(UIT_R, A({node(UIT_O, vl::T({{"object", title}}))})), cm(UIT_R, A({node(UIT_O, vl::T({{"object", unlocked}}))}))}), 0.1);
+        Value cardn = node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}, {"draw_layer", 1}}), A({node(UIT_O, vl::T({{"object", obj(yc)}}))}));
+        Value descn = cm(UIT_R, A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.08}, {"emboss", 0.05}, {"colour", col("WHITE")}, {"r", 0.1}}), A({desc}))}), 0.2);
+        TableRef contents;
+        if (v == 2) contents = A({cm(UIT_R, A({titles, cardn, descn}))});
+        else if (v == 3) contents = A({cm(UIT_R, A({cm(UIT_C, A({titles, cardn}), 0.1), cm(UIT_C, A({descn}), 0.1)}))});
+        else contents = A({cm(UIT_R, A({cm(UIT_C, A({cardn}), 0.2), cm(UIT_C, A({titles, descn}), 0.1)}))});
+        return create_UIBox_generic_options(vl::T({{"padding", 0},
+                                                   {"back_label", localize("b_continue")},
+                                                   {"no_pip", true},
+                                                   {"snap_back", true},
+                                                   {"back_func", "continue_unlock"},
+                                                   {"minw", 4.5},
+                                                   {"contents", Value(contents)}}));
+    }
     TableRef contents = A({node(
         UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
         A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}),
@@ -186,6 +221,39 @@ TableRef create_UIBox_deck_unlock(const Value &deck_center) {
                                           {"scale", 0.7},
                                           {"pop_in", 0.1}})));
     Value back_nodes = viewed_back->generate_UI(deck_center)->get(K("nodes"));
+    // (Vitalatro, the layout variants: B: one column, the texts larger; C: as the original, larger;
+    // D: the deck | the title, the condition and the description, larger still)
+    const int v = G.ui_variant();
+    if (v >= 2) {
+        const double f = v == 2 ? 1.6 : v == 3 ? 1.45 : 1.7;
+        TableRef crit = new_table();
+        for (int k = 1; k <= deck_criteria_cols->len(); k++) {
+            scale_tree(deck_criteria_cols->get(k), f);
+            crit->push(deck_criteria_cols->get(k));
+        }
+        if (Table *bn = back_nodes.table())
+            for (int k = 1; k <= bn->len(); k++) scale_tree(bn->get(k), f);
+        Value titlen = cm(UIT_R, A({node(UIT_O, vl::T({{"object", title}}))}));
+        Value critn = cm(UIT_R, crit, 0.05);
+        Value arean = cm(UIT_C, A({node(UIT_O, vl::T({{"object", obj(area)}}))}));
+        Value descn = node(UIT_C, vl::T({{"align", "cm"}, {"r", 0.2}, {"colour", col("WHITE")}, {"emboss", 0.05}, {"padding", 0.2}, {"minw", 4 * f}}),
+                           A({cm(UIT_R, TableRef(back_nodes.table()))}));
+        TableRef contents;
+        if (v == 2)
+            contents = A({titlen, critn, node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.15}, {"colour", col("BLACK")}, {"r", 0.2}}), A({arean})),
+                          node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), A({descn}))});
+        else if (v == 3)
+            contents = A({titlen, critn, node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.2}, {"colour", col("BLACK")}, {"r", 0.2}}), A({arean, descn}))});
+        else
+            contents = A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.15}, {"colour", col("BLACK")}, {"r", 0.2}}),
+                               A({arean, cm(UIT_C, A({titlen, critn, node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}), A({descn}))}), 0.1)}))});
+        return create_UIBox_generic_options(vl::T({{"back_label", localize("b_continue")},
+                                                   {"no_pip", true},
+                                                   {"snap_back", true},
+                                                   {"back_func", "continue_unlock"},
+                                                   {"minw", 7},
+                                                   {"contents", Value(contents)}}));
+    }
     TableRef contents = A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}), A({node(UIT_O, vl::T({{"object", title}}))})),
                            node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}), deck_criteria_cols),
                            node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.2}, {"colour", col("BLACK")}, {"r", 0.2}}),
