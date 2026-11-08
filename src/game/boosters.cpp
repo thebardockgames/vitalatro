@@ -49,13 +49,16 @@ TableRef create_UIBox_pack(const char *title_key, double width_mult, double widt
     G.pack_cards = new CardArea(G.ROOM->T->x + 9 + G.hand->T->x, G.hand->T->y, (float)(size * G.CARD_W * width_mult + width_add), 1.05f * G.CARD_H,
                                 vl::T({{"card_limit", size}, {"type", "consumeable"}, {"highlight_limit", 1}}));
     auto dyna = [](TableRef cfg) { return nd(UIT_O, vl::T({{"object", obj(new DynaText(cfg))}})); };
+    // (Vitalatro, Vita layout variants: 2 and 4 the texts larger, 3 the title and the skip button largest)
+    const int uv = G.ui_variant();
+    const double tk = uv == 3 ? 1.3 : uv >= 2 ? 1.25 : 1, sk = uv == 3 ? 1.4 : uv >= 2 ? 1.3 : 1;
     Value white = Value(A({G.colour("WHITE")}));
     TableRef title = vl::T({{"string", localize(title_key)}, {"colours", white}, {"shadow", true}, {"rotate", true}, {"bump", true}, {"spacing", 2},
-                            {"scale", 0.7}, {"maxw", 4}, {"pop_in", 0.5}});
+                            {"scale", 0.7 * tk}, {"maxw", 4 * tk}, {"pop_in", 0.5}});
     TableRef choose = vl::T({{"string", Value(A({Value(localize("k_choose").to_string() + " ")}))}, {"colours", white}, {"shadow", true}, {"rotate", true},
-                             {"bump", true}, {"spacing", 2}, {"scale", 0.5}, {"pop_in", 0.7}});
+                             {"bump", true}, {"spacing", 2}, {"scale", 0.5 * tk}, {"pop_in", 0.7}});
     TableRef choices = vl::T({{"string", Value(A({Value(vl::T({{"ref_table", Value(G.GAME)}, {"ref_value", "pack_choices"}}))}))}, {"colours", white},
-                              {"shadow", true}, {"rotate", true}, {"bump", true}, {"spacing", 2}, {"scale", 0.5}, {"pop_in", 0.7}});
+                              {"shadow", true}, {"rotate", true}, {"bump", true}, {"spacing", 2}, {"scale", 0.5 * tk}, {"pop_in", 0.7}});
     return TableRef(
         nd(UIT_ROOT, vl::T({{"align", "tm"}, {"r", 0.15}, {"colour", G.colour("CLEAR")}, {"padding", 0.15}}),
            list({nd(UIT_R, vl::T({{"align", "cl"}, {"colour", G.colour("CLEAR")}, {"r", 0.15}, {"padding", 0.1}, {"minh", 2}, {"shadow", true}}),
@@ -74,9 +77,9 @@ TableRef create_UIBox_pack(const char *title_key, double width_mult, double widt
                                    nd(UIT_C, vl::T({{"align", "tm"}, {"padding", 0.05}, {"minw", 2.4}}),
                                       list({nd(UIT_R, vl::T({{"minh", 0.2}}), new_table()),
                                             nd(UIT_R,
-                                               vl::T({{"align", "tm"}, {"padding", 0.2}, {"minh", 1.2}, {"minw", 1.8}, {"r", 0.15}, {"colour", G.colour("GREY")},
+                                               vl::T({{"align", "tm"}, {"padding", 0.2}, {"minh", 1.2 * (sk > 1 ? 1.1 : 1)}, {"minw", 1.8 * sk}, {"r", 0.15}, {"colour", G.colour("GREY")},
                                                       {"one_press", true}, {"button", "skip_booster"}, {"hover", true}, {"shadow", true}, {"func", "can_skip_booster"}}),
-                                               list({nd(UIT_T, vl::T({{"text", localize("b_skip")}, {"scale", 0.5}, {"colour", G.colour("WHITE")}, {"shadow", true},
+                                               list({nd(UIT_T, vl::T({{"text", localize("b_skip")}, {"scale", 0.5 * sk}, {"colour", G.colour("WHITE")}, {"shadow", true},
                                                                       {"focus_args", Value(vl::T({{"button", "y"}, {"orientation", "bm"}}))},
                                                                       {"func", "set_button_pip"}}))}))}))}))}))}))
             .table());

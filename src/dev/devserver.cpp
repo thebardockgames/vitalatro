@@ -312,7 +312,7 @@ void run_command(Request *r) {
         if (k == "vsync") gfx::set_vsync(a[1] != "0" && a[1] != "false" && a[1] != "off");
         else if (k == "bench") G.vl_bench = std::atoi(a[1].c_str());
         else if (k == "occlusion") gfx::g_occlusion = a[1] != "0" && a[1] != "false";
-        else G.SETTINGS->set(Value(k), parse_value(join(a, 1)));
+        else G.SETTINGS->set(Value(intern(k)), parse_value(join(a, 1)));  // (interned: K() lookups find it)
         finish(r, true, "");
     } else if (c == "func") {
         // func <name>: G.FUNCS[name](nil), e.g. options, settings, your_collection, run_info, profile_select
@@ -323,7 +323,7 @@ void run_command(Request *r) {
         finish(r, true, "");
     } else if (c == "get") {
         if (a.empty()) return finish(r, false, "get <setting>");
-        finish(r, true, G.SETTINGS->get(Value(a[0])).to_string());
+        finish(r, true, G.SETTINGS->get(Value(intern(a[0]))).to_string());
     } else if (c == "run") {
         // a seeded run, as VL_RUN does on PC: G.FUNCS.start_run(nil, {seed = seed, stake = 1})
         TableRef args = vl::T({{"stake", a.size() > 1 ? std::atof(a[1].c_str()) : 1.0}});

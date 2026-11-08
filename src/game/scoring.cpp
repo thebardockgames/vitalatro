@@ -1277,7 +1277,11 @@ void add_round_eval_row(const TableRef &config) {
     UIBox *re = round_eval();
     const double width = re->T->w - 0.51;
     const double num_dollars = config->get(K("dollars")).is_num() ? config->get(K("dollars")).num() : 1;
-    const double scale = G.vita_menus() ? 1.15 : 0.9;  // (Vitalatro, Vita menus: the rows' texts larger)
+    // (Vitalatro, Vita menus: the rows' texts larger; layout variants: 2 larger still, 3 without the
+    // dotted divider, 4 the dollars larger too)
+    const int uv = G.ui_variant();
+    const double scale = uv == 2 ? 1.28 : uv == 3 ? 1.25 : uv == 4 ? 1.22 : G.vita_menus() ? 1.15 : 0.9;  // (wider would cover the deck)
+    const double dk = uv == 4 ? 1.4 : uv >= 2 ? 1.15 : 1;
     const std::string name(config->get(K("name")).str());
     const bool bonus = config->get(K("bonus")).truthy();
     const double pitch = config->get(K("pitch")).is_num() ? config->get(K("pitch")).num() : 1;
@@ -1291,7 +1295,12 @@ void add_round_eval_row(const TableRef &config) {
     if (name != "bottom") {
         if (name != "blind1") {
             if (!G.round_eval_divider_added) {
-                G.E_MANAGER->add_event(ev_after(0.25, [width, bonus, node, dyna, en_font] {
+                G.E_MANAGER->add_event(ev_after(0.25, [width, bonus, node, dyna, en_font, uv] {
+                    if (uv == 3) {  // (a plain gap)
+                        round_eval()->add_child(node(UIT_R, vl::T({{"align", "cm"}, {"minw", width}, {"minh", 0.25}}), A({})),
+                                                round_eval()->get_UIE_by_ID(bonus ? "bonus_round_eval" : "base_round_eval"));
+                        return true;
+                    }
                     TableRef spacer = node(UIT_R, vl::T({{"align", "cm"}, {"minw", width}}),
                                            A({Value(node(UIT_O, vl::T({{"object", dyna({{"string", Value(A({"......................................"}))},
                                                                                        {"colours", Value(A({G.colour("WHITE")}))},
@@ -1417,13 +1426,13 @@ void add_round_eval_row(const TableRef &config) {
             EventConfig d;
             d.trigger = Trigger::Before;
             d.delay = 0.38;
-            d.func = [name, num_dollars, node, dyna, dollar_row] {
+            d.func = [name, num_dollars, node, dyna, dollar_row, dk] {
                 round_eval()->add_child(node(UIT_R, vl::T({{"align", "cm"}, {"id", Value("dollar_row_" + std::to_string(*dollar_row + 1) + "_" + name)}}),
                                              A({Value(node(UIT_O, vl::T({{"object", dyna({{"string", Value(A({Value(localize("$").to_string() + Value(num_dollars).to_string())}))},
                                                                                           {"colours", Value(A({G.colour("MONEY")}))},
                                                                                           {"shadow", true},
                                                                                           {"pop_in", 0},
-                                                                                          {"scale", 0.65},
+                                                                                          {"scale", 0.65 * dk},
                                                                                           {"float", true}})}})))})),
                                         round_eval()->get_UIE_by_ID("dollar_" + name));
                 play_sound("coin3", (float)(0.9 + 0.2 * lua_math.random()), 0.7f);
@@ -1436,14 +1445,14 @@ void add_round_eval_row(const TableRef &config) {
                 EventConfig d;
                 d.trigger = Trigger::Before;
                 d.delay = 0.18 - (num_dollars > 20 ? 0.13 : num_dollars > 9 ? 0.1 : 0);
-                d.func = [i, name, num_dollars, node, dollar_row] {
+                d.func = [i, name, num_dollars, node, dollar_row, dk] {
                     if (i % 30 == 1) {
                         round_eval()->add_child(node(UIT_R, vl::T({{"align", "cm"}, {"id", Value("dollar_row_" + std::to_string(*dollar_row + 1) + "_" + name)}}), A({})),
                                                 round_eval()->get_UIE_by_ID("dollar_" + name));
                         (*dollar_row)++;
                     }
                     TableRef r = node(UIT_T, vl::T({{"text", localize("$")}, {"colour", G.colour("MONEY")},
-                                                    {"scale", num_dollars > 20 ? 0.28 : num_dollars > 9 ? 0.43 : 0.58}, {"shadow", true}, {"hover", true},
+                                                    {"scale", (num_dollars > 20 ? 0.28 : num_dollars > 9 ? 0.43 : 0.58) * dk}, {"shadow", true}, {"hover", true},
                                                     {"can_collide", false}, {"juice", true}}));
                     play_sound("coin3", (float)(0.9 + 0.2 * lua_math.random()), (float)(0.7 - (num_dollars > 20 ? 0.2 : 0)));
                     if (name == "blind1") {
