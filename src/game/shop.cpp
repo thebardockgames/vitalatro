@@ -103,27 +103,30 @@ void create_shop_card_ui(Card *card, const std::string &, CardArea *) {
         if (c->opening) return true;
         Card *card = c.get();
         Value self = obj(card);
+        // (Vitalatro, Vita layout variants: 2 and 4 the price and the buttons larger, 3 the price largest)
+        const int uv = G.ui_variant();
+        const double pk = uv == 3 ? 1.5 : uv >= 2 ? 1.35 : 1, bk = uv >= 2 ? 1.25 : 1;
         DynaText *price_text = new DynaText(vl::T({{"string", Value(A({Value(vl::T({{"prefix", localize("$")}, {"ref_table", self}, {"ref_value", "cost"}}))}))},
                                                    {"colours", Value(A({colour("MONEY")}))},
                                                    {"shadow", true},
                                                    {"silent", true},
                                                    {"bump", true},
                                                    {"pop_in", 0},
-                                                   {"scale", 0.5}}));
+                                                   {"scale", 0.5 * pk}}));
         TableRef t1 = TableRef(nd(UIT_ROOT,
                                   vl::T({{"minw", 0.6}, {"align", "tm"}, {"colour", Value(darken(colour("BLACK"), 0.2f))}, {"shadow", true}, {"r", 0.05}, {"padding", 0.05},
                                          {"minh", 1}}),
                                   list({nd(UIT_R,
-                                           vl::T({{"align", "cm"}, {"colour", Value(lighten(colour("BLACK"), 0.1f))}, {"r", 0.1}, {"minw", 1}, {"minh", 0.55}, {"emboss", 0.05},
+                                           vl::T({{"align", "cm"}, {"colour", Value(lighten(colour("BLACK"), 0.1f))}, {"r", 0.1}, {"minw", 1}, {"minh", 0.55 * pk}, {"emboss", 0.05},
                                                   {"padding", 0.03}}),
                                            list({nd(UIT_O, vl::T({{"object", obj(price_text)}}))}))}))
                                    .table());
         const Value set = card->ability->get(K("set"));
         auto button_root = [&](const char *colour_name, const char *func, const char *button, const char *text_key, double scale) {
             return TableRef(nd(UIT_ROOT,
-                               vl::T({{"ref_table", self}, {"minw", 1.1}, {"maxw", 1.3}, {"padding", 0.1}, {"align", "bm"}, {"colour", colour(colour_name)}, {"shadow", true},
-                                      {"r", 0.08}, {"minh", 0.94}, {"func", func}, {"one_press", true}, {"button", button}, {"hover", true}}),
-                               list({nd(UIT_T, vl::T({{"text", localize(text_key)}, {"colour", colour("WHITE")}, {"scale", scale}}))}))
+                               vl::T({{"ref_table", self}, {"minw", 1.1 * bk}, {"maxw", 1.3 * bk}, {"padding", 0.1}, {"align", "bm"}, {"colour", colour(colour_name)}, {"shadow", true},
+                                      {"r", 0.08}, {"minh", 0.94 * bk}, {"func", func}, {"one_press", true}, {"button", button}, {"hover", true}}),
+                               list({nd(UIT_T, vl::T({{"text", localize(text_key)}, {"colour", colour("WHITE")}, {"scale", scale * bk}}))}))
                                 .table());
         };
         TableRef t2 = set.equals("Voucher")   ? button_root("GREEN", "can_redeem", "redeem_from_shop", "b_redeem", 0.4)
@@ -136,9 +139,9 @@ void create_shop_card_ui(Card *card, const std::string &, CardArea *) {
                       {"focus_args", Value(vl::T({{"type", "none"}}))}}),
                list({nd(UIT_B, vl::T({{"w", 0.1}, {"h", 0.6}})),
                      nd(UIT_C, vl::T({{"align", "cm"}}),
-                        list({nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1}}), list({nd(UIT_T, vl::T({{"text", localize("b_buy")}, {"colour", colour("WHITE")}, {"scale", 0.5}}))})),
-                              nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1}}),
-                                 list({nd(UIT_T, vl::T({{"text", localize("b_and_use")}, {"colour", colour("WHITE")}, {"scale", 0.3}}))}))}))}))
+                        list({nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1 * bk}}), list({nd(UIT_T, vl::T({{"text", localize("b_buy")}, {"colour", colour("WHITE")}, {"scale", 0.5 * bk}}))})),
+                              nd(UIT_R, vl::T({{"align", "cm"}, {"maxw", 1 * bk}}),
+                                 list({nd(UIT_T, vl::T({{"text", localize("b_and_use")}, {"colour", colour("WHITE")}, {"scale", 0.3 * bk}}))}))}))}))
                 .table());
         auto box = [&](TableRef def, const char *align, double ox, double oy) {
             return new UIBox(def, vl::T({{"align", align}, {"offset", Value(vl::T({{"x", ox}, {"y", oy}}))}, {"major", self}, {"bond", "Weak"}, {"parent", self}}));
@@ -250,7 +253,7 @@ TableRef shop_definition() {
                                             {"rotate", true},
                                             {"float", true},
                                             {"bump", true},
-                                            {"scale", 0.5},
+                                            {"scale", G.ui_variant() >= 2 ? 0.6 : 0.5},
                                             {"spacing", 1},
                                             {"pop_in", 1.5},
                                             {"maxw", 4.3}}));
@@ -270,7 +273,9 @@ TableRef shop_definition() {
     }));
 
     // (Vitalatro, Vita menus: the two buttons' texts larger, as wide as the buttons)
-    const double vk = G.vita_menus() ? 1.3 : 1, bw = G.vita_menus() ? 2.5 : 1.3;
+    // (layout variants: 2 and 4 larger, 3 larger still and no vertical voucher label)
+    const int uv = G.ui_variant();
+    const double vk = uv == 3 ? 1.7 : uv >= 2 ? 1.6 : G.vita_menus() ? 1.3 : 1, bw = G.vita_menus() ? 2.5 : 1.3;
     auto text = [vk](const Value &t, double scale) { return nd(UIT_T, vl::T({{"text", t}, {"scale", scale * vk}, {"colour", G.colour("WHITE")}, {"shadow", true}})); };
     Value next_round = nd(
         UIT_R,
@@ -299,11 +304,12 @@ TableRef shop_definition() {
                   nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}),
                      list({nd(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.15}, {"r", 0.2}, {"colour", colour("L_BLACK")}, {"emboss", 0.05}}),
                               list({nd(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.2}, {"r", 0.2}, {"colour", colour("BLACK")}, {"maxh", G.shop_vouchers->T->h + 0.4}}),
-                                       list({nd(UIT_T, vl::T({{"text", localize(vl::T({{"type", "variable"}, {"key", "ante_x_voucher"},
-                                                                                      {"vars", Value(A({fld(gv("round_resets"), "ante")}))}}))},
-                                                              {"scale", 0.45},
-                                                              {"colour", colour("L_BLACK")},
-                                                              {"vert", true}})),
+                                       list({uv == 3 ? Value()
+                                                     : nd(UIT_T, vl::T({{"text", localize(vl::T({{"type", "variable"}, {"key", "ante_x_voucher"},
+                                                                                                {"vars", Value(A({fld(gv("round_resets"), "ante")}))}}))},
+                                                                        {"scale", uv >= 2 ? 0.5 : 0.45},
+                                                                        {"colour", uv >= 2 ? colour("WHITE") : colour("L_BLACK")},
+                                                                        {"vert", true}})),
                                              nd(UIT_O, vl::T({{"object", obj(G.shop_vouchers.get())}}))}))})),
                            nd(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.15}, {"r", 0.2}, {"colour", colour("L_BLACK")}, {"emboss", 0.05}}),
                               list({nd(UIT_O, vl::T({{"object", obj(G.shop_booster.get())}}))}))}))}))});

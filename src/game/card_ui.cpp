@@ -697,6 +697,80 @@ TableRef Card::generate_UIBox_ability_table() {
 }
 
 // ------------------------------------------------------------------ G.UIDEF.card_h_popup
+namespace {
+// Vitalatro, Vita layout variants: a copy of a UI node with its sizes (text scale, min/max sizes) times k
+Value scaled_node(const Value &node, double k) {
+    Table *n = node.table();
+    if (!n) return node;
+    TableRef out = new_table();
+    n->each([&](const Value &key, const Value &v) { out->set(key, v); });
+    if (Table *cfg = n->get(K("config")).table()) {
+        TableRef c = new_table();
+        cfg->each([&](const Value &key, const Value &v) { c->set(key, v); });
+        for (const char *key : {"scale", "minw", "minh", "maxw", "maxh", "w", "h"}) {
+            Value v = c->get(Value(intern(key)));
+            if (v.is_num()) c->set(Value(intern(key)), v.num() * k);
+        }
+        out->set("config", Value(c));
+    }
+    if (Table *nodes = n->get(K("nodes")).table()) {
+        TableRef l = new_table();
+        for (int i = 1; i <= nodes->len(); i++) l->push(scaled_node(nodes->get(i), k));
+        out->set("nodes", Value(l));
+    }
+    return Value(out);
+}
+// a description's rows (each a list of nodes), every node scaled by k
+Value scaled_rows(const Value &rows, double k) {
+    Table *r = rows.table();
+    if (!r || k == 1) return rows;
+    TableRef out = new_table();
+    for (int i = 1; i <= r->len(); i++) {
+        TableRef row = new_table();
+        if (Table *nodes = r->get(i).table())
+            for (int j = 1; j <= nodes->len(); j++) row->push(scaled_node(nodes->get(j), k));
+        out->push(Value(row));
+    }
+    return Value(out);
+}
+// a description's rows joined in pairs (with 3 rows or more): fewer, wider lines. Only rows of one
+// text size are joined (a smaller note line stays on its own)
+double row_scale(const Value &row) {
+    if (Table *a = row.table())
+        for (int j = 1; j <= a->len(); j++) {
+            Value s = fld(fld(a->get(j), "config"), "scale");
+            if (s.is_num()) return s.num();
+        }
+    return -1;
+}
+Value merged_rows(const Value &rows) {
+    Table *r = rows.table();
+    if (!r || r->len() < 3) return rows;
+    TableRef out = new_table();
+    for (int i = 1; i <= r->len(); i++) {
+        TableRef row = new_table();
+        Table *a = r->get(i).table();
+        if (a)
+            for (int j = 1; j <= a->len(); j++) row->push(a->get(j));
+        const double sc = row_scale(r->get(i));
+        Table *b = i + 1 <= r->len() ? r->get(i + 1).table() : nullptr;
+        if (a && b && a->len() > 0 && b->len() > 0 && sc > 0 && std::fabs(row_scale(r->get(i + 1)) - sc) < 1e-6) {
+            row->push(nd(UIT_T, vl::T({{"text", " "}, {"scale", sc}, {"colour", uic("TEXT_DARK")}})));
+            for (int j = 1; j <= b->len(); j++) row->push(b->get(j));
+            i++;
+        }
+        out->push(Value(row));
+    }
+    return Value(out);
+}
+}  // namespace
+
+// Vitalatro, Vita layout variant 4: a card's description is a large panel docked at the screen's
+// top left (over the HUD), not a bubble beside the card (in a run, outside the overlay menus)
+bool popup_docked(const Card *card) {
+    return G.ui_variant() == 4 && G.STAGE == RUN && !G.OVERLAY_MENU && card && !card->jimbo;
+}
+
 TableRef card_h_popup(Card *card) {
     const Value center = card->config->get(K("center")).truthy() ? card->config->get(K("center")) : Value(card->config);
     return card_h_popup(card->ability_UIBox_table, center, card);
@@ -725,6 +799,13 @@ TableRef card_h_popup(const TableRef &AUT, const Value &center, Card *card) {
     if (debuffed && act != "Enhanced") card_type = localize("k_debuffed");
     const bool is_playing_card = act == "Enhanced" || act == "Default";
 
+    // Vitalatro, Vita layout variants: 2 XL (larger text, the lines joined in pairs), 3 clearer (the
+    // badges under the name, more room), 4 a docked panel (larger text; see popup_docked)
+    const int uv = G.ui_variant();
+    const double desc_k = uv == 2 ? 1.4 : uv == 3 ? 1.15 : uv == 4 ? 1.2 : 1, badge_k = uv >= 2 ? 1.2 : 1;
+    Value main_rows = AUT->get(K("main"));
+    if (uv == 2) main_rows = merged_rows(main_rows);
+    main_rows = scaled_rows(main_rows, desc_k);
     TableRef info_boxes = new_table();
     TableRef badges = new_table();
     if (fld(AUTb, "card_type").truthy() || fld(AUTb, "force_rarity").truthy()) {
@@ -732,30 +813,43 @@ TableRef card_h_popup(const TableRef &AUT, const Value &center, Card *card) {
         Value label = (an.equals("Pluto") || an.equals("Ceres") || an.equals("Eris")) ? localize("k_dwarf_planet")
                       : an.equals("Planet X")                                         ? localize("k_planet_q")
                                                                                        : card_type;
-        badges->push(create_badge(label, card_type_colour, Value(), 1.2));
+        badges->push(create_badge(label, card_type_colour, Value(), 1.2 * badge_k));
     }
     if (Table *b = AUTb.table())
         for (int i = 1; i <= b->len(); i++) {
             std::string v = b->get(i).to_string();
             if (v == "negative_consumable") v = "negative";
-            badges->push(create_badge(localize(v, "labels"), get_badge_colour(v)));
+            badges->push(create_badge(localize(v, "labels"), get_badge_colour(v), Value(), badge_k));
         }
     if (Table *info = AUT->get(K("info")).table())
         for (int i = 1; i <= info->len(); i++) {
             Value v = info->get(i);
             info_boxes->push(nd(UIT_R, vl::T({{"align", "cm"}}),
                                 list({nd(UIT_R, vl::T({{"align", "cm"}, {"colour", Value(lighten(colour("JOKER_GREY"), 0.5f))}, {"r", 0.1}, {"padding", 0.05}, {"emboss", 0.05}}),
-                                         list({info_tip_from_rows(v, fld(v, "name"))}))})));
+                                         list({info_tip_from_rows(uv >= 2 ? scaled_rows(v, 1.1) : v, fld(v, "name"))}))})));
         }
-    TableRef col_cfg = vl::T({{"align", "cm"}, {"func", "show_infotip"}, {"object", Value((Object *)new Moveable(0, 0, 0, 0))}});
-    if (info_boxes->len() > 0) col_cfg->set("ref_table", Value(info_boxes));
+    const bool docked = popup_docked(card);  // (its info boxes go to its right)
+    TableRef col_cfg = vl::T({{"align", "cm"}, {"func", docked ? "show_infotip_right" : "show_infotip"}, {"object", Value((Object *)new Moveable(0, 0, 0, 0))}});
+    // (variant 2: the wide popup would push them off the screen, they go inside it, under the rest)
+    const bool info_inside = uv == 2 && !docked && info_boxes->len() > 0;
+    if (info_boxes->len() > 0 && !info_inside) col_cfg->set("ref_table", Value(info_boxes));
+    Value name = name_from_rows(AUT->get(K("name")), is_playing_card ? colour("WHITE") : Value());
+    Value badge_row = badges->len() > 0 ? nd(UIT_R, vl::T({{"align", "cm"}, {"padding", uv == 3 ? 0.06 : 0.03}}), badges) : Value();
+    Value desc = desc_from_rows(main_rows);
+    if (uv >= 2)  // (more room around the lines)
+        if (Table *dc = fld(desc, "config").table()) dc->set("padding", uv == 3 ? 0.1 : 0.07);
+    TableRef body = uv == 3 ? list({name, badge_row, desc}) : list({name, desc, badge_row});
+    if (info_inside) {
+        TableRef cols = new_table();
+        for (int i = 1; i <= info_boxes->len(); i++) cols->push(nd(UIT_C, vl::T({{"align", "tm"}, {"padding", 0.03}}), list({info_boxes->get(i)})));
+        body->push(nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.02}}), cols));
+    }
+    TableRef inner_cfg = vl::T({{"align", "cm"}, {"padding", uv == 3 ? 0.1 : 0.07}, {"r", 0.1}, {"colour", Value(adjust_alpha(card_type_background, 0.8f))}});
+    if (docked) inner_cfg->set("minw", 3.0);
     return TableRef(nd(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", colour("CLEAR")}}),
                        list({nd(UIT_C, col_cfg,
                                 list({nd(UIT_R, vl::T({{"padding", outer_padding}, {"r", 0.12}, {"colour", Value(lighten(colour("JOKER_GREY"), 0.5f))}, {"emboss", 0.07}}),
-                                         list({nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.07}, {"r", 0.1}, {"colour", Value(adjust_alpha(card_type_background, 0.8f))}}),
-                                                  list({name_from_rows(AUT->get(K("name")), is_playing_card ? colour("WHITE") : Value()),
-                                                        desc_from_rows(AUT->get(K("main"))),
-                                                        badges->len() > 0 ? nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}}), badges) : Value()}))}))}))}))
+                                         list({nd(UIT_R, inner_cfg, body)}))}))}))
                         .table());
 }
 
@@ -793,6 +887,14 @@ TableRef Card::align_h_popup() {
     if (focused_ui) y = dir == "tm" ? ((area && G.hand && area == G.hand.get()) ? -0.08 : -0.15) : dir == "bm" ? 0.12 : 0;
     else y = dir == "tm" ? -0.13 : dir == "bm" ? 0.1 : 0;
     Node *major = children.get("focused_ui") ? children.get("focused_ui") : this;
+    if (popup_docked(this))  // (drawn enlarged and kept inside the screen: at its top left)
+        return vl::T({{"major", Value((Object *)G.ROOM_ATTACH.get())},
+                      {"parent", Value((Object *)this)},
+                      {"xy_bond", "Strong"},
+                      {"r_bond", "Weak"},
+                      {"wh_bond", "Weak"},
+                      {"offset", Value(vl::T({{"x", 0}, {"y", 0}}))},
+                      {"type", "tli"}});
     return vl::T({{"major", Value((Object *)major)},
                   {"parent", Value((Object *)this)},
                   {"xy_bond", "Strong"},
@@ -857,6 +959,19 @@ void register_card_ui_callbacks() {
             e->config->set("ref_table", Value());
         }
     };
+    // (Vitalatro, Vita layout variant 4: the docked description's info boxes, on its right)
+    F["show_infotip_right"] = [](UIElement *e) {
+        Value rt = e->config->get(K("ref_table"));
+        if (rt.truthy()) {
+            UIBox *info = new UIBox(vl::T({{"n", (double)UIT_ROOT}, {"config", Value(vl::T({{"align", "cm"}, {"colour", G.colour("CLEAR")}, {"padding", 0.02}}))},
+                                           {"nodes", rt}}),
+                                    vl::T({{"offset", Value(vl::T({{"x", 0.03}, {"y", 0}}))}, {"align", "cr"}, {"parent", Value((Object *)e)}}));
+            if (Node *old = e->children.get("info")) old->remove();
+            e->children.set("info", info);
+            info->align_to_major();
+            e->config->set("ref_table", Value());
+        }
+    };
     F["blueprint_compat"] = [](UIElement *e) {
         Card *c = e->config->get(K("ref_table")).as<Card>();
         if (!c) return;
@@ -910,7 +1025,7 @@ UIBox *card_focus_button(Card *card, UIElement *parent, const std::string &type,
                                                       {"scale", 0.55}, {"shadow", true}}))}))}));
     } else if (type == "buy" || type == "redeem" || type == "use" || type == "select") {
         const char *k = type == "buy" ? "b_buy" : type == "redeem" ? "b_redeem" : type == "use" ? "b_use" : "b_select";
-        contents = nd(UIT_T, vl::T({{"text", localize(k)}, {"colour", colour("WHITE")}, {"scale", type == "select" ? 0.3 : 0.5}}));
+        contents = nd(UIT_T, vl::T({{"text", localize(k)}, {"colour", colour("WHITE")}, {"scale", type == "select" ? (G.ui_variant() >= 2 ? 0.38 : 0.3) : 0.5}}));
     } else if (type == "buy_and_use") {
         contents = nd(UIT_C, vl::T({{"align", "cr"}}),
                       list({nd(UIT_R, vl::T({{"align", "cr"}, {"maxw", 1}}),
@@ -951,7 +1066,8 @@ UIBox *card_focus_button(Card *card, UIElement *parent, const std::string &type,
     t0.y = card->VT.y;
     t0.w = t0.h = 0;
     const double ox = (sell ? -1 : 1) * (card_width - 0.17 - card->T->w / 2);
-    const double k = focus_button_scale();
+    // (Vitalatro, Vita layout variants: 1.15x larger still)
+    const double k = focus_button_scale() * (G.ui_variant() >= 2 ? 1.15 : 1);
     const double oy = (type == "buy_and_use" ? 0.6 : buy_and_use ? -0.6 : 0) * k;
     // Vitalatro: with large menus on (not in frame comparisons), the button is built 1.4x larger;
     // it grows away from the card (aligned to the card's edge)
