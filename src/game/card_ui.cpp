@@ -830,13 +830,20 @@ TableRef card_h_popup(const TableRef &AUT, const Value &center, Card *card) {
         }
     const bool docked = popup_docked(card);  // (its info boxes go to its right)
     TableRef col_cfg = vl::T({{"align", "cm"}, {"func", docked ? "show_infotip_right" : "show_infotip"}, {"object", Value((Object *)new Moveable(0, 0, 0, 0))}});
-    if (info_boxes->len() > 0) col_cfg->set("ref_table", Value(info_boxes));
+    // (variant 2: the wide popup would push them off the screen, they go inside it, under the rest)
+    const bool info_inside = uv == 2 && !docked && info_boxes->len() > 0;
+    if (info_boxes->len() > 0 && !info_inside) col_cfg->set("ref_table", Value(info_boxes));
     Value name = name_from_rows(AUT->get(K("name")), is_playing_card ? colour("WHITE") : Value());
     Value badge_row = badges->len() > 0 ? nd(UIT_R, vl::T({{"align", "cm"}, {"padding", uv == 3 ? 0.06 : 0.03}}), badges) : Value();
     Value desc = desc_from_rows(main_rows);
     if (uv >= 2)  // (more room around the lines)
         if (Table *dc = fld(desc, "config").table()) dc->set("padding", uv == 3 ? 0.1 : 0.07);
     TableRef body = uv == 3 ? list({name, badge_row, desc}) : list({name, desc, badge_row});
+    if (info_inside) {
+        TableRef cols = new_table();
+        for (int i = 1; i <= info_boxes->len(); i++) cols->push(nd(UIT_C, vl::T({{"align", "tm"}, {"padding", 0.03}}), list({info_boxes->get(i)})));
+        body->push(nd(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.02}}), cols));
+    }
     TableRef inner_cfg = vl::T({{"align", "cm"}, {"padding", uv == 3 ? 0.1 : 0.07}, {"r", 0.1}, {"colour", Value(adjust_alpha(card_type_background, 0.8f))}});
     if (docked) inner_cfg->set("minw", 3.0);
     return TableRef(nd(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", colour("CLEAR")}}),
