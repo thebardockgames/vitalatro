@@ -8,6 +8,7 @@
 #include "engine/ui.h"
 #include "game/blind.h"
 #include "game/card.h"
+#include "game/card_ui.h"
 #include "game/functions.h"
 #include "game/g.h"
 #include "game/sound.h"
@@ -92,7 +93,7 @@ std::vector<std::string> wrap_words(const std::string &text, size_t width) {
 TableRef create_UIBox_HUD_blind() {
     const double scale = 0.4;
     // Vitalatro, Vita menus: its small texts larger (the panel keeps its size; layout variants 2-4: larger still)
-    const double vk = G.ui_variant() >= 2 ? 1.45 : G.vita_menus() ? 1.25 : 1;
+    const double vk = G.ui_variant("hand") >= 2 ? 1.45 : G.vita_menus() ? 1.25 : 1;
     Sprite *stake_sprite = get_stake_sprite(gv("stake").truthy() ? (int)gv("stake").num() : 1, 0.5f);
     Blind *blind = game_blind();
     blind->change_dim(1.5f, 1.5f);
@@ -302,7 +303,7 @@ static TableRef create_UIBox_HUD_alt(int uv) {
 }
 
 TableRef create_UIBox_HUD() {
-    if (G.ui_variant() >= 2) return create_UIBox_HUD_alt(G.ui_variant());
+    if (G.ui_variant("hand") >= 2) return create_UIBox_HUD_alt(G.ui_variant("hand"));
     const double scale = 0.4;
     // Vitalatro, Vita menus: the small labels larger (squeezed into the same boxes when long)
     const double vk = G.vita_menus() ? 1.25 : 1;
@@ -465,7 +466,7 @@ TableRef create_UIBox_blind_tag(const char *blind_choice, bool run_info) {
     TableRef tag_ui = tag->generate_UI(0.8f, &sprite);
     sprite->states.collide.can = false;
     const bool disabled = false;
-    const double sw = 2, ss = !run_info && G.ui_variant() >= 2 ? 0.48 : 0.4;  // (layout variants: larger)
+    const double sw = 2, ss = !run_info && G.ui_variant("blind_select") >= 2 ? 0.48 : 0.4;  // (layout variants: larger)
     Value button = !run_info
                        ? node(UIT_C, vl::T({{"align", "cm"}, {"colour", ui_col("BACKGROUND_INACTIVE")}, {"minh", 0.6}, {"minw", sw}, {"maxw", sw}, {"padding", 0.07}, {"r", 0.1},
                                             {"shadow", true}, {"hover", true}, {"one_press", true}, {"button", "skip_blind"}, {"func", "hover_tag_proxy"}, {"ref_table", obj(tag)}}),
@@ -487,7 +488,7 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
     // Vitalatro, Vita menus: the columns wider and their small texts larger (not in the run info tab)
     // (layout variants, not in the run info tab: 2 XL texts; 3 the boss's effect in a large box;
     // 4 compact columns, the details in a panel beside them, see create_UIBox_blind_select)
-    const int uv = run_info ? 1 : G.ui_variant();
+    const int uv = run_info ? 1 : G.ui_variant("blind_select");
     const double vk = uv == 2 ? 1.45 : G.vita_menus() ? 1.25 : 1, vw = G.vita_menus() ? 1.15 : 1;
     const bool boss = std::string_view(type ? type : "Small") == "Boss";
     if (!gv("blind_on_deck").truthy()) G.GAME->set("blind_on_deck", "Small");
@@ -720,7 +721,7 @@ std::string blind_pointed_at() {
 
 TableRef create_UIBox_blind_select() {
     UIBox *hudbox = dynamic_cast<UIBox *>(G.HUD.get());
-    if (G.ui_variant() == 4) {
+    if (G.ui_variant("blind_select") == 4) {
         // the panel follows the blind pointed at (its func, every frame)
         G.FUNCS["vl_blind_detail"] = [](UIElement *e) {
             std::string want = blind_pointed_at();
@@ -798,7 +799,7 @@ TableRef create_UIBox_blind_select() {
 TableRef create_UIBox_buttons() {
     // (Vitalatro, Vita menus: the buttons' texts larger, the sort buttons most; layout variants: 2 and 4
     // larger still, 3 the play and discard buttons largest)
-    const int uv = G.ui_variant();
+    const int uv = G.ui_variant("hand");
     const double text_scale = uv == 3 ? 0.75 : uv >= 2 ? 0.68 : G.vita_menus() ? 0.55 : 0.45, button_height = uv == 3 ? 1.45 : 1.3;
     const double sk = uv == 3 ? 0.85 : uv >= 2 ? 1.05 : G.vita_menus() ? 1.15 : 1, lk = uv == 3 ? 0.65 : uv >= 2 ? 0.85 : 1;
     const double bw = uv == 3 ? 2.9 : uv >= 2 ? 2.7 : 2.5;
@@ -839,7 +840,8 @@ TableRef use_and_sell_buttons(Card *card) {
     Value self = Value((Object *)card);
     Value sell, use;
     // (Vitalatro, Vita layout variants: the buttons and their texts larger)
-    const double k = G.ui_variant() == 3 ? 1.2 : G.ui_variant() >= 2 ? 1.3 : 1;
+    const int uv = G.ui_variant(card_ui_screen(card));
+    const double k = uv == 3 ? 1.2 : uv >= 2 ? 1.3 : 1;
     const bool joker_area = card->area && card->area->config->get(K("type")).equals("joker");
     if (joker_area) {
         sell = nd(UIT_C, vl::T({{"align", "cr"}}),

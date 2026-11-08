@@ -104,7 +104,7 @@ void create_shop_card_ui(Card *card, const std::string &, CardArea *) {
         Card *card = c.get();
         Value self = obj(card);
         // (Vitalatro, Vita layout variants: 2 and 4 the price and the buttons larger, 3 the price largest)
-        const int uv = G.ui_variant();
+        const int uv = G.ui_variant("shop_card");
         const double pk = uv == 3 ? 1.5 : uv >= 2 ? 1.35 : 1, bk = uv >= 2 ? 1.25 : 1;
         DynaText *price_text = new DynaText(vl::T({{"string", Value(A({Value(vl::T({{"prefix", localize("$")}, {"ref_table", self}, {"ref_value", "cost"}}))}))},
                                                    {"colours", Value(A({colour("MONEY")}))},
@@ -253,7 +253,7 @@ TableRef shop_definition() {
                                             {"rotate", true},
                                             {"float", true},
                                             {"bump", true},
-                                            {"scale", G.ui_variant() >= 2 ? 0.6 : 0.5},
+                                            {"scale", G.ui_variant("shop") >= 2 ? 0.6 : 0.5},
                                             {"spacing", 1},
                                             {"pop_in", 1.5},
                                             {"maxw", 4.3}}));
@@ -274,7 +274,7 @@ TableRef shop_definition() {
 
     // (Vitalatro, Vita menus: the two buttons' texts larger, as wide as the buttons)
     // (layout variants: 2 and 4 larger, 3 larger still and no vertical voucher label)
-    const int uv = G.ui_variant();
+    const int uv = G.ui_variant("shop");
     const double vk = uv == 3 ? 1.7 : uv >= 2 ? 1.6 : G.vita_menus() ? 1.3 : 1, bw = G.vita_menus() ? 2.5 : 1.3;
     auto text = [vk](const Value &t, double scale) { return nd(UIT_T, vl::T({{"text", t}, {"scale", scale * vk}, {"colour", G.colour("WHITE")}, {"shadow", true}})); };
     Value next_round = nd(

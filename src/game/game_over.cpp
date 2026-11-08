@@ -202,7 +202,7 @@ TableRef eased_alpha(const Value &c, double to) {
 // the layout variants of the game over / win screens: B: one column, larger, the stats on two
 // pages; C: two tabs (the run, the stats); D: the key results big | the other stats
 TableRef end_screen_variant(bool win) {
-    const int v = G.ui_variant();
+    const int v = G.ui_variant("game_over");
     const bool lost = fld(gv("round_resets"), "ante").num() <= gv("win_ante").num();
     TableRef eased = win ? eased_alpha(col("GREEN"), 0.5) : eased_alpha(lost ? col("RED") : col("BLUE"), 0.8);
     auto rows = [](std::initializer_list<std::pair<const char *, const char *>> list, double k) {
@@ -305,7 +305,7 @@ TableRef end_screen_variant(bool win) {
 }
 
 TableRef create_UIBox_game_over() {
-    if (G.ui_variant() >= 2) return end_screen_variant(false);  // (Vitalatro: the layout variants)
+    if (G.ui_variant("game_over") >= 2) return end_screen_variant(false);  // (Vitalatro: the layout variants)
     const bool lost = fld(gv("round_resets"), "ante").num() <= gv("win_ante").num();
     TableRef eased_red = eased_alpha(lost ? col("RED") : col("BLUE"), 0.8);
     auto big_button = [](const char *id, const char *button, const char *label, bool snap) {
@@ -339,7 +339,7 @@ TableRef create_UIBox_game_over() {
 }
 
 TableRef create_UIBox_win() {
-    if (G.ui_variant() >= 2) return end_screen_variant(true);  // (Vitalatro: the layout variants)
+    if (G.ui_variant("game_over") >= 2) return end_screen_variant(true);  // (Vitalatro: the layout variants)
     TableRef eased_green = eased_alpha(col("GREEN"), 0.5);
     auto button = [](std::initializer_list<std::pair<const char *, Value>> kv) { return Value(UIBox_button(vl::T(kv))); };
     TableRef contents = A(

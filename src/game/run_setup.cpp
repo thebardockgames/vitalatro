@@ -44,15 +44,26 @@ Back *viewed_back() { return G.GAME->get(K("viewed_back")).as<Back>(); }
 // Vitalatro: with large menus the run setup's New Run and Continue tabs (deck, its text, stake) are
 // drawn this much larger, filling the panel's width (the original's leave it half empty; New Run's
 // arrows leave less room)
+// the run setup tab shown (current_setup): its screen id for G.ui_variant
+const char *setup_screen() {
+    const std::string t = G.SETTINGS->get(K("current_setup")).to_string();
+    return t == "Continue" ? "run_setup_continue" : t == "New Run" ? "run_setup_new" : "run_setup_challenges";
+}
+int setup_uv() { return G.ui_variant(setup_screen()); }
 double setup_k() {
     if (!G.vita_menus()) return 1;
     const std::string t = G.SETTINGS->get(K("current_setup")).to_string();
-    switch (G.ui_variant()) {  // (the layout variants)
+    switch (setup_uv()) {  // (the layout variants)
     case 2: return t == "Continue" ? 1.6 : t == "New Run" ? 1.6 : 1;
     case 3: return t == "Continue" ? 1.6 : t == "New Run" ? 1.55 : 1;
     case 4: return t == "Continue" ? 1.3 : t == "New Run" ? 1.2 : 1;
-    default: return t == "Continue" ? 1.35 : t == "New Run" ? 1.2 : 1;
+    default: return t == "Continue" || t == "New Run" ? 1.3 : 1;  // (A: its stake box; see run_setup_option_variant)
     }
+}
+// A (1) with the Vita menus: the width of the deck box and of the stake box (their arrows in line); 0 otherwise
+double setup_w() {
+    if (!G.vita_menus() || setup_uv() != 1) return 0;
+    return G.SETTINGS->get(K("current_setup")).to_string() == "Continue" ? 11.6 : 11.6;
 }
 // the factor a RUN_SETUP_check_* element was built with (config.vl_k; the deck viewer has none)
 double elem_k(UIElement *e) {
@@ -287,9 +298,10 @@ Value stake_description(int stake) {
     TableRef ret = new_table();
     if (sc.truthy()) localize(vl::T({{"type", "descriptions"}, {"key", fld(sc, "key")}, {"set", fld(sc, "set")}, {"nodes", Value(ret)}}));
     TableRef desc_t = new_table();
-    const double k = setup_k();
+    // (A: the texts larger still, the box filling the stake box's width)
+    const double w = setup_w(), k = w > 0 ? 1.45 : setup_k();
     for (int i = 1; i <= ret->len(); i++) {
-        Value row = node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 5.3 * k}}), TableRef(ret->get(i).table()));
+        Value row = node(UIT_R, vl::T({{"align", "cm"}, {"maxw", w > 0 ? w - 3.4 : 5.3 * k}}), TableRef(ret->get(i).table()));
         if (k != 1) scale_texts(row, k);
         desc_t->push(row);
     }
@@ -297,7 +309,7 @@ Value stake_description(int stake) {
                 A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
                         A({node(UIT_T, vl::T({{"text", localize(vl::T({{"type", "name_text"}, {"key", fld(sc, "key")}, {"set", fld(sc, "set")}}))},
                                               {"scale", 0.35 * k}, {"colour", col("WHITE")}}))})),
-                   node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}, {"colour", col("WHITE")}, {"r", 0.1}, {"minh", 1 * k}, {"minw", 5.5 * k}}), desc_t)}));
+                   node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}, {"colour", col("WHITE")}, {"r", 0.1}, {"minh", 1 * k}, {"minw", w > 0 ? w - 3.2 : 5.5 * k}}), desc_t)}));
 }
 
 // G.UIDEF.viewed_stake_option()
@@ -307,7 +319,9 @@ TableRef viewed_stake_option() {
     memory()->set("stake", (double)viewed_stake());
     const double k = setup_k();
     Sprite *stake_sprite = get_stake_sprite(viewed_stake(), (float)k);
-    return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}}),
+    TableRef cfg = vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}});
+    if (setup_w() > 0) cfg->set("minw", setup_w());  // (A: as wide as the deck box)
+    return TableRef(node(UIT_ROOT, cfg,
                          A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0}}),
                                  A({node(UIT_T, vl::T({{"text", localize("k_stake")}, {"scale", 0.4 * k}, {"colour", col("L_BLACK")}, {"vert", true}}))})),
                             node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}}),
@@ -319,14 +333,15 @@ TableRef viewed_stake_option() {
 
 // G.UIDEF.stake_option(_type)
 TableRef stake_option(const std::string &type) {
-    const double k = type == "Continue" && G.ui_variant() <= 1 ? 1 : setup_k();  // (Continue: no arrows, the panel's width is enough)
-    Value middle = node(UIT_R, vl::T({{"align", "cm"}, {"minh", 1.7}, {"minw", 7.3 * k}}),
+    const double k = setup_k();
+    Value middle = node(UIT_R, vl::T({{"align", "cm"}, {"minh", setup_w() > 0 ? 2.15 : 1.7}, {"minw", std::max(7.3 * k, setup_w())}}),
                         A({node(UIT_O, vl::T({{"func", "RUN_SETUP_check_stake2"}, {"object", obj(new Moveable(0, 0, 0, 0))}}))}));
     TableRef options = new_table();
     for (int i = 1; i <= std::min(max_stake_of_viewed() + 1, 8); i++) options->push(Value((double)i));
     Value content = type == "Continue" ? middle
                                         : Value(create_option_cycle(vl::T({{"options", Value(options)}, {"opt_callback", "change_stake"}, {"current_option", (double)viewed_stake()},
-                                                                           {"colour", col("RED")}, {"w", 6 * k}, {"mid", middle}})));
+                                                                           {"colour", col("RED")}, {"w", 6 * k}, {"mid", middle},
+                                                                           {"pip_scale", setup_w() > 0 ? 1.8 : 1}})));
     return TableRef(node(UIT_ROOT, vl::T({{"align", "tm"}, {"colour", col("CLEAR")}, {"minh", 2.03}, {"minw", 8.3 * k}}), A({content})).table());
 }
 
@@ -425,7 +440,7 @@ Value deck_box(const std::string &type, double k, bool picture, bool stakes, dou
     if (stakes) inner->push(stake_col_node());
     return node(UIT_C, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"padding", 0.15}, {"r", 0.1}, {"emboss", 0.05}}), inner);
 }
-Value deck_cycle(const Value &mid, double w) {
+Value deck_cycle(const Value &mid, double w, double pip_scale = 1) {
     TableRef ordered_names = new_table();
     int viewed_deck = 1;
     Table *backs = G.P_CENTER_POOLS->get(K("Back")).table();
@@ -434,12 +449,12 @@ Value deck_cycle(const Value &mid, double w) {
         if (fld(backs->get(i), "name").equals(viewed_back()->name)) viewed_deck = i;
     }
     return Value(create_option_cycle(vl::T({{"options", Value(ordered_names)}, {"opt_callback", "change_viewed_back"}, {"current_option", (double)viewed_deck},
-                                            {"colour", col("RED")}, {"w", w}, {"mid", mid}})));
+                                            {"colour", col("RED")}, {"w", w}, {"mid", mid}, {"pip_scale", pip_scale}})));
 }
 Value stake_slot_row(const std::string &type) {
     Value stake_slot = node(UIT_O, vl::T({{"func", "RUN_SETUP_check_stake"}, {"insta_func", true}, {"object", obj(new Moveable(0, 0, 0, 0))}}));
     // (the stake box is built later: room for it, as large as setup_k makes it)
-    return node(UIT_R, vl::T({{"align", "cm"}, {"minh", std::max(2.2, 1.75 * setup_k())}}), A({stake_slot}));
+    return node(UIT_R, vl::T({{"align", "cm"}, {"minh", setup_w() > 0 ? (type == "Continue" ? 2.3 : 2.95) : std::max(2.2, 1.75 * setup_k())}}), A({stake_slot}));
 }
 Value play_row(const std::string &type, double k) {
     TableRef seed_col = new_table();
@@ -462,8 +477,20 @@ TableRef root_rows(const TableRef &rows) { return TableRef(node(UIT_ROOT, vl::T(
 }  // namespace
 
 TableRef run_setup_option_variant(const std::string &type) {
-    const int v = G.ui_variant();
+    const int v = setup_uv();
     const double k = setup_k();
+    if (v == 1) {
+        // A: the deck picture | its name and text (or the saved run's stats) | the stake column, the
+        // stake below; the texts larger, both boxes setup_w() wide (their arrows in line), larger pips
+        const bool cont = type == "Continue";
+        const double tw = cont ? 6.6 : 6.6;
+        Value body = cont ? run_stats(0.68, 2.8, 2.9) : deck_desc(1.8, tw);
+        Value text = node(UIT_C, vl::T({{"align", "cm"}, {"r", 0.1}, {"colour", col("L_BLACK")}, {"padding", 0.1}, {"minw", tw}}), A({name_slot(1.4), body}));
+        Value box = node(UIT_C, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"padding", 0.15}, {"r", 0.1}, {"emboss", 0.05}, {"minw", setup_w()}}),
+                         A({card_pic(cont ? 1.3 : 1.2), text, stake_col_node()}));
+        Value top = cont ? box : deck_cycle(box, 3, 1.8);
+        return root_rows(A({node(UIT_R, vl::T({{"align", "cm"}}), A({top})), stake_slot_row(type), play_row(type, 1.3)}));
+    }
     if (v == 2) {
         Value top = type == "Continue" ? deck_box(type, k, false, true, 6.2) : deck_cycle(deck_box(type, k, false, true, 7.8), 3);
         return root_rows(A({node(UIT_R, vl::T({{"align", "cm"}}), A({top})), stake_slot_row(type), play_row(type, 1.3)}));
@@ -560,7 +587,7 @@ TableRef run_setup_option(const std::string &type) {
         if (seed_toggle) seed_toggle->states.visible = false;
     }
 
-    if (G.ui_variant() >= 2) {  // (Vitalatro: the layout variants)
+    if (setup_uv() >= 1) {  // (Vitalatro: the Vita menus' layouts)
         gset("setup_seed", "");
         return run_setup_option_variant(type);
     }
@@ -737,7 +764,7 @@ void change_deck_to(int i) {
 // the layout variants of the collection's decks: B: the text larger; C: the picture | the text, a
 // "page" cycle below; D: a list of the decks + the chosen one
 TableRef your_collection_decks_variant() {
-    const int v = G.ui_variant();
+    const int v = G.ui_variant("collection_decks");
     Table *backs = G.P_CENTER_POOLS->get(K("Back")).table();
     Value contents;
     if (v == 2) {
@@ -746,7 +773,7 @@ TableRef your_collection_decks_variant() {
         Value mid = node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.15}, {"r", 0.1}, {"colour", col("BLACK")}, {"emboss", 0.05}}),
                          A({collection_deck_pic(1.0f), collection_deck_text(1.7, 7)}));
         contents = Value(create_option_cycle(vl::T({{"options", Value(ordered_names)}, {"opt_callback", "change_viewed_back"}, {"current_option", 1}, {"colour", col("RED")},
-                                                    {"w", 4.5}, {"focus_args", Value(vl::T({{"snap_to", true}}))}, {"mid", mid}})));
+                                                    {"w", 4.5}, {"focus_args", Value(vl::T({{"snap_to", true}}))}, {"mid", mid}, {"pip_scale", 1.8}})));
     } else if (v == 3) {
         TableRef pages = new_table();
         for (int i = 1; i <= backs->len(); i++) pages->push(Value(localize("k_page").to_string() + " " + std::to_string(i) + "/" + std::to_string(backs->len())));
@@ -789,7 +816,7 @@ TableRef your_collection_decks_variant() {
 // create_UIBox_your_collection_decks()
 TableRef create_UIBox_your_collection_decks() {
     G.GAME->set("viewed_back", Value((Object *)new Back(G.P_CENTERS->get(K("b_red")))));
-    if (G.ui_variant() >= 2) return your_collection_decks_variant();  // (Vitalatro: the layout variants)
+    if (G.ui_variant("collection_decks") >= 2) return your_collection_decks_variant();  // (Vitalatro: the layout variants)
 
     CardArea *area = new CardArea(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, 1.2f * G.CARD_W, 1.2f * G.CARD_H,
                                   vl::T({{"card_limit", 52}, {"type", "deck"}, {"highlight_limit", 0}}));
@@ -869,7 +896,7 @@ void register_run_setup_callbacks() {
     F["RUN_SETUP_check_back"] = [](UIElement *e) {
         if (e->config->get(K("id")).equals(viewed_back()->name)) return;
         TableRef ui = viewed_back()->generate_UI();
-        if (elem_k(e) != 1) (G.ui_variant() >= 2 ? scale_ui : scale_texts)(Value(ui), elem_k(e));
+        if (elem_k(e) != 1) scale_ui(Value(ui), elem_k(e));  // (the texts and their boxes: maxw too)
         replace_object(e, ui, "cm");
         e->config->set("id", Value(viewed_back()->name));
     };

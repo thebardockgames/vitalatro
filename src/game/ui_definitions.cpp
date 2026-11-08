@@ -67,9 +67,18 @@ TableRef label_lines(const Value &label, double scale, double maxw = kRowLabelW,
 }
 
 // ------------------------------------------------------------------ Vitalatro: the layout variants
-// G.ui_variant(): 0 classic, 1 "A" (the Vita menus), 2 "B" one column / XL, 3 "C" tabs / pages,
+// G.ui_variant(screen): 0 classic, 1 "A" (the Vita menus), 2 "B" one column / XL, 3 "C" tabs / pages,
 // 4 "D" list + detail. The helpers below build the variants' paged areas and detail panes.
-int uv() { return G.ui_variant(); }
+int uv(const char *screen) { return G.ui_variant(screen); }
+// the collection page of a kind of card (Planet and Spectral share the Tarot page's layout; Seal and
+// Edition the Enhanced one's)
+const char *coll_screen(const std::string &kind) {
+    if (kind == "Joker") return "collection_jokers";
+    if (kind == "Voucher") return "collection_vouchers";
+    if (kind == "Booster") return "collection_boosters";
+    if (kind == "Seal" || kind == "Edition" || kind == "Enhanced") return "collection_enhancements";
+    return "collection_tarots";
+}
 bool lang_es() { return G.LANG && G.LANG->key.compare(0, 2, "es") == 0; }
 // (texts with no localization: Spanish for the es_* languages, English otherwise)
 Value tr(const char *es, const char *en) { return Value(lang_es() ? es : en); }
@@ -320,7 +329,8 @@ void ensure_variant_funcs() {
 // create_popup_UIBox_tooltip(tooltip): {title, text = {lines or {ref_table, ref_value}}, filler = {func, args}}
 TableRef create_popup_UIBox_tooltip(const Value &tooltip) {
     // (Vitalatro, the layout variants: the text larger; B 1.3x, C and D 1.2x)
-    const int var = G.ui_variant();
+    // (whose: the run's HUD, outside the menus; the menus' tooltips keep A's size)
+    const int var = G.ui_variant(G.STAGE == RUN && !G.OVERLAY_MENU ? "hand" : "tooltip");
     const double tk = var == 2 ? 1.3 : var >= 3 ? 1.2 : 1;
     TableRef rows = new_table();
     const Value title = fld(tooltip, "title");
@@ -370,7 +380,7 @@ TableRef create_UIBox_notify_alert(const Value &achievement, const Value &type, 
     Value name = type.equals("achievement") ? localize(achievement.str(), "achievement_names") : Value("ERROR");
     const char *al = from_left ? "cr" : "cl";
     // (Vitalatro, the layout variants: the texts larger; B 1.3x, C and D 1.2x)
-    const int var = G.ui_variant();
+    const int var = G.ui_variant("notify_alert");
     const double tk = var == 2 ? 1.3 : var >= 3 ? 1.2 : 1;
     auto text = [tk](const Value &s, double scale, const Value &colour) {
         return node(UIT_T, vl::T({{"text", s}, {"scale", scale * tk}, {"colour", colour}, {"shadow", true}}));
@@ -756,7 +766,7 @@ TableRef two_lines(const Value &label, size_t split) {
 
 TableRef options_variant() {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("options");
     const bool seeded = fld(Value(G.GAME), "seeded").truthy();
     std::vector<OptItem> items = option_items();
     TableRef contents = new_table();
@@ -816,7 +826,7 @@ TableRef create_UIBox_options() {
     });
     e.blockable = false;
     G.E_MANAGER->add_event(std::move(e));
-    if (uv() >= 2) return options_variant();
+    if (uv("options") >= 2) return options_variant();
     auto btn = [](std::initializer_list<std::pair<const char *, Value>> kv) { return Value(UIBox_button(vl::T(kv))); };
     Value restart, main_menu, your_collection, credits, current_seed;
     if (G.STAGE == RUN) {
@@ -867,7 +877,7 @@ TableRef create_UIBox_settings() {
     // (Vitalatro: reopened after the menu style changed, on the Graphics tab it was changed in)
     const bool graphics = G.G_TABLE->get(K("vl_settings_graphics")).truthy();
     G.G_TABLE->set("vl_settings_graphics", Value());
-    if (uv() == 3) {
+    if (uv("settings") == 3) {
         // C: five tabs of three settings
         auto entry = [](const Value &label, const char *arg, bool chosen) {
             TableRef t = vl::T({{"label", label}, {"tab_definition_function", settings_tab_func()}, {"tab_definition_function_args", arg}});
@@ -886,8 +896,8 @@ TableRef create_UIBox_settings() {
     if (G.F_VIDEO_SETTINGS) tabs->push(tab_entry("b_set_video", "Video", false));
     tabs->push(tab_entry("b_set_graphics", "Graphics", graphics));
     tabs->push(tab_entry("b_set_audio", "Audio", false));
-    TableRef targs = vl::T({{"tabs", Value(tabs)}, {"tab_h", uv() >= 2 ? 0 : 7.7}, {"tab_alignment", "tm"}, {"snap_to_nav", true}});
-    if (uv() >= 2) targs->set("scale", 1.15), targs->set("text_scale", 0.56);  // (the variants: larger tabs)
+    TableRef targs = vl::T({{"tabs", Value(tabs)}, {"tab_h", uv("settings") >= 2 ? 0 : 7.7}, {"tab_alignment", "tm"}, {"snap_to_nav", true}});
+    if (uv("settings") >= 2) targs->set("scale", 1.15), targs->set("text_scale", 0.56);  // (the variants: larger tabs)
     Value t = Value(create_tabs(targs));
     return create_UIBox_generic_options(vl::T({{"back_func", "options"}, {"contents", Value(A({t}))}}));
 }
@@ -1019,7 +1029,7 @@ Value setting_control(const SetItem &it, double k) {
 
 TableRef settings_tab_variant(const std::string &tab) {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("settings");
     if (v == 2) {
         // B: one column, each label (large, centred) above its control; 3 per page
         const int per = 3, n = (int)settings_items(tab).size(), pages = (n + per - 1) / per;
@@ -1069,7 +1079,7 @@ TableRef settings_tab_variant(const std::string &tab) {
 }  // namespace
 
 TableRef settings_tab(const Value &tab) {
-    if (uv() >= 2) return settings_tab_variant(std::string(tab.str()));
+    if (uv("settings") >= 2) return settings_tab_variant(std::string(tab.str()));
     auto root = [](TableRef nodes) {
         return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("CLEAR")}}), nodes).table());
     };
@@ -1261,11 +1271,13 @@ TableRef create_option_cycle(const TableRef &args) {
     Value info = info_rows(args->get(K("info")), 0.3 * scale);
     bool disabled = n < 2;
     TableRef pips = new_table();
+    // (Vitalatro: pip_scale, the pips larger; the Vita menus only)
+    const double ps = args->get(K("pip_scale")).is_num() ? args->get(K("pip_scale")).num() : 1;
     for (int i = 1; i <= n; i++)
-        pips->push(node(UIT_B, vl::T({{"w", 0.1 * scale}, {"h", 0.1 * scale}, {"r", 0.05}, {"id", Value("pip_" + std::to_string(i))},
+        pips->push(node(UIT_B, vl::T({{"w", 0.1 * scale * ps}, {"h", 0.1 * scale * ps}, {"r", 0.05 * (ps > 1 ? ps : 1)}, {"id", Value("pip_" + std::to_string(i))},
                                       {"colour", cur == i ? col("WHITE") : col("BLACK")}})));
     Value choice_pips;
-    if (!args->get(K("no_pips")).truthy()) choice_pips = node(UIT_R, vl::T({{"align", "cm"}, {"padding", (0.05 - (n > 15 ? 0.03 : 0)) * scale}}), pips);
+    if (!args->get(K("no_pips")).truthy()) choice_pips = node(UIT_R, vl::T({{"align", "cm"}, {"padding", (0.05 - (n > 15 ? 0.03 : 0)) * scale * ps}}), pips);
     double ts = args->get(K("text_scale")).num();
     auto arrow = [&](const char *side) {
         return node(UIT_C,
@@ -1433,7 +1445,7 @@ TableRef lang_rows(const std::vector<LangDef *> &langs, size_t from, size_t to, 
 }
 TableRef language_variant(const std::vector<LangDef *> &langs) {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("language_select");
     TableRef contents = new_table();
     if (v == 2) {
         // B: two columns, larger
@@ -1485,7 +1497,7 @@ TableRef language_selector() {
         if (!kv.second->omit) langs.push_back(kv.second.get());
     // table.sort(langs, a.label < b.label): the labels are unique, so any sort gives this order
     std::sort(langs.begin(), langs.end(), [](LangDef *a, LangDef *b) { return std::strcmp(a->label.c_str(), b->label.c_str()) < 0; });
-    if (uv() >= 2) return language_variant(langs);
+    if (uv("language_select") >= 2) return language_variant(langs);
     TableRef rows = new_table();
     TableRef row = new_table();
     for (size_t i = 0; i < langs.size(); i++) {
@@ -1656,7 +1668,7 @@ TableRef credits_vitalatro(double k) {
 
 TableRef credits_variant() {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("credits");
     Table *data_tabs = ui_credits()->get(K("tabs")).table();
     const int n = data_tabs ? data_tabs->len() : 0;
     // tab i (1..n the game's, n + 1 the port's): its contents in a W x H area
@@ -1706,7 +1718,7 @@ TableRef viewed_collab_option() {
     if (G.viewed_collab.empty()) G.viewed_collab = "The Binding of Isaac";
     Value curr = G.collab_credits->get(Value(G.viewed_collab));
     if (!curr.truthy()) curr = G.collab_credits->get(Value("The Binding of Isaac"));
-    if (uv() >= 2) {
+    if (uv("credits") >= 2) {
         // the variants: the art and artist on the left, the legal text re-wrapped larger on the right
         SpritePos sp;
         sp.x = 2;
@@ -1774,7 +1786,7 @@ TableRef viewed_collab_option() {
 }
 
 TableRef credits() {
-    if (uv() >= 2) return credits_variant();
+    if (uv("credits") >= 2) return credits_variant();
     TableRef tabs = new_table();
     ui_credits()->get(K("tabs")).table()->each([&](const Value &, const Value &tab) {
         Value def = fld(tab, "definition");
@@ -1804,7 +1816,7 @@ namespace {
 // the variants' suit page: the face cards (ck times the card size), the art's cycle and the contrast
 // toggle, larger
 TableRef custom_deck_tab_variant(std::string_view suit) {
-    const int v = uv();
+    const int v = uv("customize_deck");
     const float ck = v == 3 ? 1.15f : v == 2 ? 1.05f : 1.3f;
     const double cs = v == 3 ? 1.2 : v == 2 ? 1.4 : 1.1;
     const double ls = v == 2 ? 0.72 : 0.6;
@@ -1852,7 +1864,7 @@ TableRef custom_deck_tab_variant(std::string_view suit) {
 TableRef customize_deck_variant() {
     ensure_variant_funcs();
     static const char *const suits[] = {"Spades", "Hearts", "Clubs", "Diamonds"};
-    if (uv() == 4) {
+    if (uv("customize_deck") == 4) {
         // D: the suits listed on the left (large), the chosen suit's art on the right
         auto detail = [](const Value &a) { return custom_deck_tab_variant(suits[(int)a.num() - 1]); };
         Value dfn = detail_fn(detail);
@@ -1884,7 +1896,7 @@ TableRef customize_deck_variant() {
 }  // namespace
 
 TableRef create_UIBox_customize_deck() {
-    if (uv() >= 2) return customize_deck_variant();
+    if (uv("customize_deck") >= 2) return customize_deck_variant();
     auto tab = [](const char *suit, bool chosen) {
         TableRef t = vl::T({{"label", localize(suit, "suits_plural")},
                             {"tab_definition_function", Value((Object *)new Func([](const Value &s) { return Value(custom_deck_tab(s.str())); }))},
@@ -1902,7 +1914,7 @@ TableRef create_UIBox_customize_deck() {
 }
 
 TableRef custom_deck_tab(std::string_view suit) {
-    if (uv() >= 2) return custom_deck_tab_variant(suit);
+    if (uv("customize_deck") >= 2) return custom_deck_tab_variant(suit);
     TableRef t = new_table();
     CardArea *face_cards = new CardArea(0, 0, 4 * G.CARD_W, 1.4f * G.CARD_H, vl::T({{"card_limit", 3}, {"type", "title"}, {"highlight_limit", 0}}));
     t->push(node(UIT_R, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}, {"padding", 0.07}, {"no_fill", true}}),
@@ -2116,7 +2128,7 @@ Value card_stats_button(double k, bool snap = false) {
 
 TableRef high_scores_variant() {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("stats");
     G.focused_profile = (int)G.SETTINGS->get(K("profile")).num();
     TableRef contents = new_table();
     if (v == 2) {
@@ -2188,7 +2200,7 @@ TableRef create_UIBox_high_scores() {
     fetch_achievements();
     set_profile_progress();
     set_discover_tallies();
-    if (uv() >= 2) return high_scores_variant();
+    if (uv("stats") >= 2) return high_scores_variant();
     TableRef scores = A({create_UIBox_high_scores_row("hand"), create_UIBox_high_scores_row("furthest_round"),
                          create_UIBox_high_scores_row("furthest_ante"), create_UIBox_high_scores_row("poker_hand"),
                          create_UIBox_high_scores_row("most_money"), create_UIBox_high_scores_row("win_streak")});
@@ -2244,7 +2256,7 @@ Value card_name(const Value &center) {
 
 TableRef usage_variant(const Value &args) {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("card_stats");
     Value _type = args[1], _set = args[2];
     double max_amt = 0;
     std::vector<UsedCard> used = used_cards_of(_type, _set, max_amt);
@@ -2324,7 +2336,7 @@ TableRef usage_variant(const Value &args) {
 }  // namespace
 
 TableRef create_UIBox_usage(const Value &args) {
-    if (uv() >= 2) return usage_variant(args);
+    if (uv("card_stats") >= 2) return usage_variant(args);
     Value _type = args[1], _set = args[2];
     struct Used {
         double count;
@@ -2407,7 +2419,7 @@ TableRef usage_tabs() {
                        tab("b_stat_vouchers", Value(A({"voucher_usage", "Voucher"})), false)});
     return create_UIBox_generic_options(vl::T(
         {{"back_func", "high_scores"},
-         {"contents", Value(A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", uv() >= 2 ? 0 : 8}, {"snap_to_nav", true}})))}))}}));
+         {"contents", Value(A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", uv("card_stats") >= 2 ? 0 : 8}, {"snap_to_nav", true}})))}))}}));
 }
 
 // ------------------------------------------------------------------ text input
@@ -2586,81 +2598,76 @@ Value progress_or_empty(const Value &prof, double k, bool smaller) {
                         A({tnode(localize("k_empty_caps"), 0.5 * k, ui_col("TRANSPARENT_LIGHT"))}))}));
 }
 
-// C: the progress as large tiles (overall on top, the four parts 2 x 2)
-Value progress_tiles(const Value &prof) {
+// the progress as large tiles: the overall one on top and the four parts 2 x 2, or (row) the five in one row
+Value progress_tiles(const Value &prof, bool row = false) {
     Value pp = fld(prof, "progress");
-    if (!pp.truthy() || !fld(pp, "discovered").truthy()) return progress_or_empty(prof, 1.2, false);
+    if (!pp.truthy() || !fld(pp, "discovered").truthy()) return progress_or_empty(prof, row ? 1.0 : 1.2, false);
     auto ratio = [&](const char *k) { return fld(pp, k)["tally"].num() / fld(pp, k)["of"].num(); };
     pp.table()->set("overall_tally", ratio("discovered") + ratio("deck_stakes") + ratio("joker_stickers") + ratio("challenges"));
     pp.table()->set("overall_of", 4);
     Value bar_colour = fld(prof, "all_unlocked").truthy() ? col("RED") : col("BLUE");
+    const double k = row ? 0.88 : 1;  // (the row's tiles narrower: their texts a bit smaller)
     auto tile = [&](const Value &label, double tally, double of, Value tab, const char *ref, double w, bool counts = true) {
         return node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.08}, {"r", 0.1}, {"minw", w}, {"colour", Value(darken(col("JOKER_GREY"), 0.1f))}, {"emboss", 0.05}}),
-                    A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.95}}), label_lines(label, 0.56, w - 0.2, "cm", 14)),
+                    A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.95}}), label_lines(label, 0.56 * k, w - 0.2, "cm", 14)),
                        node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.04}, {"r", 0.1}, {"minw", w - 0.3}, {"minh", 0.7}, {"colour", col("BLACK")},
                                           {"progress_bar", Value(vl::T({{"max", of}, {"ref_table", tab}, {"ref_value", ref}, {"empty_col", col("BLACK")},
                                                                         {"filled_col", Value(adjust_alpha(bar_colour, 0.5f))}}))}}),
-                            A({tnode(Value(percent(tally, of)), 0.7, col("WHITE")),
-                               counts ? tnode(Value(" (" + fmt_int(tally) + "/" + fmt_int(of) + ")"), 0.42, col("JOKER_GREY")) : Value()}))}));
+                            A({tnode(Value(percent(tally, of)), 0.7 * k, col("WHITE")),
+                               counts ? tnode(Value(" (" + fmt_int(tally) + "/" + fmt_int(of) + ")"), 0.42 * k, col("JOKER_GREY")) : Value()}))}));
+    };
+    const char *keys[][2] = {{"collection", "discovered"}, {"challenges", "challenges"}, {"joker_stickers", "joker_stickers"}, {"deck_stake_wins", "deck_stakes"}};
+    auto part = [&](int i, double w) {
+        Value tab = fld(pp, keys[i][1]);
+        return tile(localize(std::string("k_") + keys[i][0]), fld(tab, "tally").num(), fld(tab, "of").num(), tab, "tally", w);
     };
     TableRef rows = new_table();
-    rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.06}}),
-                    A({tile(localize("k_progress"), fld(pp, "overall_tally").num(), fld(pp, "overall_of").num(), pp, "overall_tally", 9.3, false)})));
-    const char *keys[][2] = {{"collection", "discovered"}, {"challenges", "challenges"}, {"joker_stickers", "joker_stickers"}, {"deck_stake_wins", "deck_stakes"}};
-    for (int r = 0; r < 2; r++) {
-        TableRef cols = new_table();
-        for (int c = 0; c < 2; c++) {
-            Value tab = fld(pp, keys[r * 2 + c][1]);
-            cols->push(tile(localize(std::string("k_") + keys[r * 2 + c][0]), fld(tab, "tally").num(), fld(tab, "of").num(), tab, "tally", 4.6));
-            if (c == 0) cols->push(node(UIT_C, vl::T({{"minw", 0.1}}), A({})));
-        }
+    if (row) {
+        TableRef cols = A({tile(localize("k_progress"), fld(pp, "overall_tally").num(), fld(pp, "overall_of").num(), pp, "overall_tally", 3.3, false)});
+        for (int i = 0; i < 4; i++) cols->push(node(UIT_C, vl::T({{"minw", 0.1}}), A({}))), cols->push(part(i, 3.3));
         rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.06}}), cols));
+    } else {
+        rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.06}}),
+                        A({tile(localize("k_progress"), fld(pp, "overall_tally").num(), fld(pp, "overall_of").num(), pp, "overall_tally", 9.3, false)})));
+        for (int r = 0; r < 2; r++)
+            rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.06}}), A({part(r * 2, 4.6), node(UIT_C, vl::T({{"minw", 0.1}}), A({})), part(r * 2 + 1, 4.6)})));
     }
     return node(UIT_R, vl::T({{"align", "cm"}}),
                 A({node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.06}, {"r", 0.1}, {"colour", col("BLACK")}, {"emboss", 0.05}}), rows)}));
 }
 
+// the profile's layouts, all on one screen (no pages). C (chosen): the name and the wins, the
+// progress tiles | the buttons in a column; B: the name and the wins, the five tiles in a row, the
+// buttons in a row; D: the name, the tiles | the wins large over the buttons
 TableRef profile_variant(int _profile, Value name_row, const Value &profile_data) {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("profile");
     Value prof = G.PROFILES->get(_profile);
-    if (uv() != 3) scale_tree(name_row, 1.2);
+    scale_tree(name_row, 1.2);
     Value warning = node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}),
                          A({node(UIT_T, vl::T({{"id", "warning_text"}, {"text", localize("ph_click_confirm")}, {"scale", 0.5}, {"colour", col("CLEAR")}}))}));
     TableRef nodes = new_table();
-    if (v == 2 || v == 3)  // (B, C: the wins beside the name, to save a row)
+    if (v == 4)
+        nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"minh", 0.8}}), A({name_row})));
+    else  // (the wins beside the name, to save a row)
         nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.08}, {"minh", 0.8}}),
                          A({node(UIT_C, vl::T({{"align", "cm"}}), A({name_row})), node(UIT_C, vl::T({{"minw", 0.4}}), A({})),
                             node(UIT_C, vl::T({{"align", "cm"}}), A({wins_node(profile_data, 1)}))})));
-    else
-        nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"minh", 0.8}}), A({name_row})));
-    if (v == 2 || v == 3) {
-        // B: one column, the progress on page 1 and the buttons on page 2; C: the same pages as tiles
-        PageFn build = [_profile, profile_data, v](int p) {
-            Value pr = G.PROFILES->get(_profile);
-            if (p == 1) {
-                if (v == 3) return root_of(A({progress_tiles(pr)}));
-                return root_of(A({progress_or_empty(pr, 1.12, false)}));
-            }
-            if (v == 2) return root_of(profile_buttons(_profile, profile_data, 7.2, 0.95, 0.62), 0.08);
-            TableRef b = profile_buttons(_profile, profile_data, 4.6, 1.5, 0.58, true), rows = new_table(), row;
-            for (int i = 1; i <= b->len(); i++) {
-                if (i % 2 == 1) row = new_table();
-                row->push(node(UIT_C, vl::T({{"align", "cm"}}), A({b->get(i)})));
-                if (i % 2 == 0 || i == b->len()) rows->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), row));
-            }
-            return root_of(rows, 0.08);
-        };
-        nodes->push(pager_holder("vl_prof_page", build, 10, v == 3 ? 6.2 : 5.6));
-        nodes->push(node(UIT_R, vl::T({{"align", "cm"}}),
-                         A({pager_cycle("vl_prof_page", 2, build, 4.2, 0.9, A({localize("k_progress"), tr("Opciones", "Options")}))})));
-    } else {
-        // D: the actions listed on the left, the progress large on the right (a static pane)
-        Value right = node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.1}, {"r", 0.1}, {"colour", col("BLACK")}, {"emboss", 0.05}}),
-                           A({wins_node(profile_data, 1), progress_or_empty(prof, 1.0, false)}));
+    auto column = [](const TableRef &b) { return node(UIT_C, vl::T({{"align", "cm"}}), b); };
+    if (v == 2) {
+        TableRef b = profile_buttons(_profile, profile_data, 3.3, 0.95, 0.46, true), row = new_table();
+        for (int i = 1; i <= b->len(); i++) row->push(node(UIT_C, vl::T({{"align", "cm"}}), A({b->get(i)})));
+        nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), A({progress_tiles(prof, true)})));
+        nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), row));
+    } else if (v == 4) {
+        Value right = node(UIT_C, vl::T({{"align", "cm"}}),
+                           A({wins_node(profile_data, 1.3), node(UIT_R, vl::T({{"align", "cm"}}), profile_buttons(_profile, profile_data, 5.0, 0.75, 0.48))}));
         nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}),
-                         A({node(UIT_C, vl::T({{"align", "cm"}}), profile_buttons(_profile, profile_data, 4.6, 0.75, 0.46)),
-                            node(UIT_C, vl::T({{"minw", 0.15}}), A({})), right})));
+                         A({column(A({progress_tiles(prof)})), node(UIT_C, vl::T({{"minw", 0.2}}), A({})), right})));
+    } else {
+        nodes->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}),
+                         A({column(A({progress_tiles(prof)})), node(UIT_C, vl::T({{"minw", 0.2}}), A({})),
+                            column(profile_buttons(_profile, profile_data, 5.0, 0.95, 0.52))})));  // (one line: the load / export texts refresh)
     }
     nodes->push(warning);
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}}), nodes).table());
@@ -2697,7 +2704,7 @@ TableRef profile_option(int _profile) {
                                                       }))}})))}))
             : node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"minw", 4}, {"r", 0.1}, {"colour", col("BLACK")}, {"minh", 0.6}}),
                    A({node(UIT_T, vl::T({{"text", fld(prof, "name")}, {"scale", 0.45}, {"colour", col("WHITE")}}))}));
-    if (uv() >= 2) return profile_variant(_profile, name_row, profile_data);
+    if (uv("profile") >= 2) return profile_variant(_profile, name_row, profile_data);
     Value progress = fld(prof, "progress");
     Value progress_col = (progress.truthy() && fld(progress, "discovered").truthy())
                              ? Value(create_progress_box(progress, true))
@@ -2857,7 +2864,7 @@ Value coll_button(const CollItem &it, double w, double h, double ts, double cs, 
 
 TableRef your_collection_variant() {
     ensure_variant_funcs();
-    const int v = uv();
+    const int v = uv("collection");
     TableRef contents = new_table();
     if (v == 2) {
         // B: one column of large buttons, six per page
@@ -2952,7 +2959,7 @@ int coll_total(const std::string &kind) { return kind == "Edition" ? 5 : pool_le
 
 // a page's cards for the variants: index (page-1)*rows*cols + (row-1)*cols + i
 void collection_fill_variant(const std::string &kind, int page) {
-    const int v = uv();
+    const int v = uv(coll_screen(kind));
     CollGrid g = coll_grid(kind, v);
     auto &yc = G.your_collection;
     static const char *const eds[] = {"base", "foil", "holo", "polychrome", "negative"};
@@ -3010,7 +3017,7 @@ TableRef collection_cards_variant(const std::string &kind) {
                                                   h->config->get(K("vl_beside")).truthy()));
             }
         };
-    const int v = uv();
+    const int v = uv(coll_screen(kind));
     CollGrid g = coll_grid(kind, v);
     auto &yc = G.your_collection;
     yc.clear();
@@ -3069,7 +3076,7 @@ TableRef collection_cards_variant(const std::string &kind) {
 
 TableRef create_UIBox_your_collection() {
     set_discover_tallies();
-    if (uv() >= 2) {
+    if (uv("collection") >= 2) {
         EventConfig ev = ev_immediate([] {
             G.REFRESH_ALERTS = true;
             return true;
@@ -3119,7 +3126,7 @@ TableRef create_UIBox_your_collection() {
 
 // Fills G.your_collection for a page (the *_page callbacks share it with the first page).
 void collection_fill(const std::string &kind, int page) {
-    if (uv() >= 2) return collection_fill_variant(kind, page);
+    if (uv(coll_screen(kind)) >= 2) return collection_fill_variant(kind, page);
     auto &yc = G.your_collection;
     if (kind == "Joker") {
         for (int i = 1; i <= 5; i++)
@@ -3164,7 +3171,7 @@ void collection_fill(const std::string &kind, int page) {
 }
 
 TableRef create_UIBox_your_collection_cards(const std::string &kind) {
-    if (uv() >= 2) return collection_cards_variant(kind);
+    if (uv(coll_screen(kind)) >= 2) return collection_cards_variant(kind);
     auto &yc = G.your_collection;
     yc.clear();
     TableRef options;
@@ -3220,7 +3227,7 @@ TableRef create_UIBox_your_collection_cards(const std::string &kind) {
 }
 
 TableRef create_UIBox_your_collection_special(const std::string &kind) {
-    if (uv() >= 2) return collection_cards_variant(kind);
+    if (uv(coll_screen(kind)) >= 2) return collection_cards_variant(kind);
     auto &yc = G.your_collection;
     yc.clear();
     Value info = localize("ml_edition_seal_enhancement_explanation");

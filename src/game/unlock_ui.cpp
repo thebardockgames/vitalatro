@@ -130,7 +130,7 @@ TableRef create_UIBox_card_unlock(const Value &card_center) {
 
     // (Vitalatro, the layout variants: B: one column, the description larger; C: the title and the
     // card | the description; D: the card | the title and the description, larger still)
-    const int v = G.ui_variant();
+    const int v = G.ui_variant("unlock");
     if (v >= 2) {
         scale_tree(desc, v == 2 ? 1.6 : v == 3 ? 1.5 : 1.75);
         Value titles = cm(UIT_R, A({cm(UIT_R, A({node(UIT_O, vl::T({{"object", title}}))})), cm(UIT_R, A({node(UIT_O, vl::T({{"object", unlocked}}))}))}), 0.1);
@@ -223,7 +223,7 @@ TableRef create_UIBox_deck_unlock(const Value &deck_center) {
     Value back_nodes = viewed_back->generate_UI(deck_center)->get(K("nodes"));
     // (Vitalatro, the layout variants: B: one column, the texts larger; C: as the original, larger;
     // D: the deck | the title, the condition and the description, larger still)
-    const int v = G.ui_variant();
+    const int v = G.ui_variant("unlock_deck");
     if (v >= 2) {
         const double f = v == 2 ? 1.6 : v == 3 ? 1.45 : 1.7;
         TableRef crit = new_table();

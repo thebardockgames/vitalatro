@@ -1279,7 +1279,7 @@ void add_round_eval_row(const TableRef &config) {
     const double num_dollars = config->get(K("dollars")).is_num() ? config->get(K("dollars")).num() : 1;
     // (Vitalatro, Vita menus: the rows' texts larger; layout variants: 2 larger still, 3 without the
     // dotted divider, 4 the dollars larger too)
-    const int uv = G.ui_variant();
+    const int uv = G.ui_variant("round_eval");
     const double scale = uv == 2 ? 1.28 : uv == 3 ? 1.25 : uv == 4 ? 1.22 : G.vita_menus() ? 1.15 : 0.9;  // (wider would cover the deck)
     const double dk = uv == 4 ? 1.4 : uv >= 2 ? 1.15 : 1;
     const std::string name(config->get(K("name")).str());

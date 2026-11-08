@@ -50,8 +50,8 @@ Value two_part(const std::string &a, const Value &ca, const std::string &b) {
 }
 const char *suit_map[] = {"Spades", "Hearts", "Clubs", "Diamonds"};
 
-// ---- Vitalatro layout variants (G.ui_variant(): 2 = one column / XL, 3 = tabs / pages, 4 = list + detail)
-int uiv() { return G.ui_variant(); }
+// ---- Vitalatro layout variants (G.ui_variant(screen): 2 = one column / XL, 3 = tabs / pages, 4 = list + detail)
+int uiv(const char *screen) { return G.ui_variant(screen); }
 // scales a node tree: its text scales and its container sizes
 void scale_tree(const Value &n, double f) {
     if (!n.is_table()) return;
@@ -268,7 +268,7 @@ std::map<std::string, std::vector<Card *>> cards_by_suit(const std::vector<Card 
 }  // namespace
 
 TableRef view_deck_variant(bool unplayed_only) {
-    const int v = uiv();
+    const int v = uiv("deck_view");
     G.VIEWING_DECK = true;
     const std::vector<Card *> cards = sorted_playing_cards();
     auto SUITS = cards_by_suit(cards);
@@ -347,7 +347,9 @@ TableRef view_deck_variant(bool unplayed_only) {
 
 // G.UIDEF.view_deck(unplayed_only)
 TableRef view_deck(bool unplayed_only) {
-    if (uiv() >= 2) return view_deck_variant(unplayed_only);  // (Vitalatro: the layout variants)
+    if (uiv("deck_view") >= 2) return view_deck_variant(unplayed_only);  // (Vitalatro: the layout variants)
+    // (Vitalatro, A: the texts larger, the cards' rows a bit narrower to make room for them)
+    const bool a = uiv("deck_view") == 1;
     TableRef deck_tables = new_table();
     G.VIEWING_DECK = true;
     const std::vector<Card *> cards = sorted_playing_cards();
@@ -356,7 +358,7 @@ TableRef view_deck(bool unplayed_only) {
     for (const char *suit : suit_map) {
         const auto &list = SUITS[suit];
         if (list.empty()) continue;
-        auto *area = new CardArea(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, 6.5f * G.CARD_W, 0.6f * G.CARD_H,
+        auto *area = new CardArea(G.ROOM->T->x + 0.2f * G.ROOM->T->w / 2, G.ROOM->T->h, (a ? 6.1f : 6.5f) * G.CARD_W, 0.6f * G.CARD_H,
                                   vl::T({{"card_limit", (double)list.size()}, {"type", "title"}, {"view_deck", true}, {"highlight_limit", 0}, {"card_w", G.CARD_W * 0.7},
                                          {"draw_layers", Value(A({"card"}))}}));
         deck_tables->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0}}), A({node(UIT_O, vl::T({{"object", obj(area)}}))})));
@@ -407,17 +409,17 @@ TableRef view_deck(bool unplayed_only) {
         const bool delta = mod_rank_t[i] != rank_t[i];
         Value count = delta ? node(UIT_O, vl::T({{"object", obj(new DynaText(vl::T({{"string", two_part(std::to_string(rank_t[i]), flip_col, std::to_string(mod_rank_t[i]))},
                                                                                       {"colours", Value(A({col("RED")}))},
-                                                                                      {"scale", 0.4},
+                                                                                      {"scale", a ? 0.5 : 0.4},
                                                                                       {"y_offset", -2},
                                                                                       {"silent", true},
                                                                                       {"shadow", true},
                                                                                       {"pop_in_rate", 10},
                                                                                       {"pop_delay", 4}})))}}))
-                            : node(UIT_T, vl::T({{"text", str(std::to_string(rank_t[i]))}, {"lang", en()}, {"colour", flip_col}, {"scale", 0.45}, {"shadow", true}}));
-        rank_cols->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.07}}),
-                             A({node(UIT_C, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.04}, {"emboss", 0.04}, {"minw", 0.5}, {"colour", col("L_BLACK")}}),
-                                     A({node(UIT_T, vl::T({{"text", rank_name[i]}, {"lang", en()}, {"colour", col("JOKER_GREY")}, {"scale", 0.35}, {"shadow", true}}))})),
-                                node(UIT_C, vl::T({{"align", "cr"}, {"minw", 0.4}}), A({count}))})));
+                            : node(UIT_T, vl::T({{"text", str(std::to_string(rank_t[i]))}, {"lang", en()}, {"colour", flip_col}, {"scale", a ? 0.54 : 0.45}, {"shadow", true}}));
+        rank_cols->push(node(UIT_R, vl::T({{"align", "cm"}, {"padding", a ? 0.04 : 0.07}}),
+                             A({node(UIT_C, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.04}, {"emboss", 0.04}, {"minw", a ? 0.62 : 0.5}, {"colour", col("L_BLACK")}}),
+                                     A({node(UIT_T, vl::T({{"text", rank_name[i]}, {"lang", en()}, {"colour", col("JOKER_GREY")}, {"scale", a ? 0.44 : 0.35}, {"shadow", true}}))})),
+                                node(UIT_C, vl::T({{"align", "cr"}, {"minw", a ? 0.5 : 0.4}}), A({count}))})));
     }
 
     Back *back = gv("selected_back").as<Back>();
@@ -430,7 +432,7 @@ TableRef view_deck(bool unplayed_only) {
     if (modded)
         notes->push(node(UIT_R, vl::T({{"align", "cm"}}),
                          A({node(UIT_C, vl::T({{"padding", 0.3}, {"r", 0.1}, {"colour", Value(mix_colours(col("BLUE"), col("WHITE"), 0.7f))}}), new_table()),
-                            node(UIT_T, vl::T({{"text", str(" " + localize("ph_deck_preview_effective").to_string())}, {"colour", col("WHITE")}, {"scale", 0.3}}))})));
+                            node(UIT_T, vl::T({{"text", str(" " + localize("ph_deck_preview_effective").to_string())}, {"colour", col("WHITE")}, {"scale", a ? 0.38 : 0.3}}))})));
     if (wheel > 0)
         notes->push(node(UIT_R, vl::T({{"align", "cm"}}),
                          A({node(UIT_C, vl::T({{"padding", 0.3}, {"r", 0.1}, {"colour", flip_col}}), new_table()),
@@ -438,7 +440,9 @@ TableRef view_deck(bool unplayed_only) {
                                                                                    {"vars", Value(A({Value((double)wheel)}))}}))
                                                                       .to_string())},
                                                  {"colour", col("WHITE")},
-                                                 {"scale", 0.3}}))})));
+                                                 {"scale", a ? 0.38 : 0.3}}))})));
+    TableRef back_ui = a ? back->generate_UI(Value(), 0.9, 0.5) : nullptr;  // (otherwise built in its place, as the original)
+    if (a) scale_tree(Value(back_ui), 1.3);
     return TableRef(node(
         UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}}),
         A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}}), new_table()),
@@ -449,14 +453,14 @@ TableRef view_deck(bool unplayed_only) {
                                         A({node(UIT_R, vl::T({{"align", "cm"}}),
                                                 A({node(UIT_O, vl::T({{"object", obj(new DynaText(vl::T({{"string", back->loc_name}, {"colours", Value(A({col("WHITE")}))}, {"bump", true},
                                                                                                           {"rotate", true}, {"shadow", true},
-                                                                                                          {"scale", 0.6 - bname.size() * 0.01}})))}}))})),
+                                                                                                          {"scale", (0.6 - bname.size() * 0.01) * (a ? 1.2 : 1)}})))}}))})),
                                            node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"padding", 0.1}, {"minw", 2.5}, {"minh", 1.3}, {"colour", col("WHITE")}, {"emboss", 0.05}}),
-                                                A({node(UIT_O, vl::T({{"object", obj(new UIBox(back->generate_UI(Value(), G.vita_menus() ? 0.9 : 0.7, 0.5),
+                                                A({node(UIT_O, vl::T({{"object", obj(new UIBox(a ? back_ui : back->generate_UI(Value(), G.vita_menus() ? 0.9 : 0.7, 0.5),
                                                                                                vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}})))}}))}))})),
                                    node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"outline_colour", col("L_BLACK")}, {"line_emboss", 0.05}, {"outline", 1.5}}),
                                         A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.05}, {"padding", 0.07}}),
                                                 A({node(UIT_O, vl::T({{"object", obj(new DynaText(vl::T({{"string", Value(base_parts)}, {"colours", Value(A({col("RED")}))},
-                                                                                                          {"silent", true}, {"scale", G.vita_menus() ? 0.5 : 0.4}, {"pop_in_rate", 10},
+                                                                                                          {"silent", true}, {"scale", a ? 0.6 : G.vita_menus() ? 0.5 : 0.4}, {"pop_in_rate", 10},
                                                                                                           {"pop_delay", 4}})))}}))})),
                                            node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.05}, {"padding", 0.1}}),
                                                 A({tally(1, 0, ace, mod_ace, Value(A({localize("k_aces")}))), tally(2, 0, face, mod_face, Value(A({localize("k_face_cards")}))),
@@ -483,14 +487,14 @@ TableRef deck_info(bool show_remaining) {
         return Value(t);
     };
     TableRef tabs = show_remaining ? A({tab("b_remaining", true, Value(true)), tab("b_full_deck", false, Value())}) : A({tab("b_full_deck", true, Value())});
-    return create_UIBox_generic_options(vl::T({{"contents", Value(A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", uiv() >= 2 ? 0 : 8}, {"snap_to_nav", true}})))}))}}));
+    return create_UIBox_generic_options(vl::T({{"contents", Value(A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", uiv("deck_view") >= 2 ? 0 : 8}, {"snap_to_nav", true}})))}))}}));
 }
 
 // ---------------------------------------------------------------- Vitalatro layout variants: the deck preview
 // B: the grid in two halves (A-8 over 7-2), large; C: ranks as rows, two tables side by side;
 // D: the suit totals large on the left, the rank totals and the grid on the right
 TableRef deck_preview_variant() {
-    const int v = uiv();
+    const int v = uiv("deck_peek");
     std::map<std::string, int> suit_counts, mod_suit_counts;
     std::map<std::string, std::map<int, int>> SUITS;
     std::map<int, int> rank_counts;
@@ -627,7 +631,7 @@ TableRef deck_preview_variant() {
 
 // G.UIDEF.deck_preview(): the counts of the cards left in the deck, by suit and rank
 TableRef deck_preview() {
-    if (uiv() >= 2) return deck_preview_variant();  // (Vitalatro: the layout variants)
+    if (uiv("deck_peek") >= 2) return deck_preview_variant();  // (Vitalatro: the layout variants)
     const double minh = 0.35, minw = 0.5;
     std::map<std::string, int> suit_counts, mod_suit_counts;
     std::map<std::string, std::map<int, int>> SUITS;
@@ -817,7 +821,8 @@ TableRef current_blinds() {
 }
 
 // G.UIDEF.current_stake()
-TableRef current_stake() {
+// (Vitalatro: f, the current stake's sprite, name and description that much larger; 1 the original)
+TableRef current_stake(double f = 1) {
     const int stake = (int)gv("stake").num();
     auto desc_rows = [](int s) {
         const Value sc = G.P_CENTER_POOLS->get(K("Stake")).get(s);
@@ -840,7 +845,7 @@ TableRef current_stake() {
                                node(UIT_C, vl::T({{"align", "cm"}, {"padding", 0.03}, {"colour", col("WHITE")}, {"r", 0.1}, {"minh", 0.7}, {"minw", 4.8}}), desc_rows(i))})));
         other_col = node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"r", 0.1}, {"colour", col("L_BLACK")}}), rows);
     }
-    Sprite *stake_sprite = get_stake_sprite(stake, 0.8f);
+    Sprite *stake_sprite = get_stake_sprite(stake, 0.8f * (float)f);
     const Value sc = G.P_CENTER_POOLS->get(K("Stake")).get(stake);
     Value current = node(
         UIT_R, vl::T({{"align", "cm"}}),
@@ -850,6 +855,7 @@ TableRef current_stake() {
            node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", get_stake_col(stake)}, {"r", 0.05}}),
                 A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.05}, {"colour", col("WHITE")}, {"r", 0.05}}),
                         A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.03}, {"minh", 0.7}, {"minw", 3.8}}), desc_rows(stake))}))}))}));
+    if (f != 1) scale_tree(current, f);
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("BLACK")}, {"r", 0.1}, {"padding", 0.1}}), A({current, other_col})).table());
 }
 
@@ -963,9 +969,22 @@ TableRef hand_detail(const char *hn) {
 }
 
 TableRef hands_tab() {
-    const int v = uiv();
-    if (v <= 1) return create_UIBox_current_hands(false);
+    const int v = uiv("run_info_hands");
+    if (v == 0) return create_UIBox_current_hands(false);
     const std::vector<const char *> hs = visible_hands();
+    if (v == 1) {
+        // A (A and B fused): every hand on one page, as A, the rows as large as B's while they fit
+        const double f = hs.size() <= 9 ? 1.3 : 1.3 * 9 / hs.size();
+        TableRef rows = new_table();
+        for (const char *h : hs) {
+            Value r = create_UIBox_current_hand_row(h, false);
+            scale_tree(r, f);
+            rows->push(r);
+        }
+        return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}, {"padding", 0.05}}),
+                             A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.04}}), rows)}))
+                            .table());
+    }
     if (v == 4) {
         TableRef list = new_table();
         for (int i = 0; i < (int)hs.size(); i++)
@@ -1048,7 +1067,7 @@ int current_blind_index(const std::vector<const char *> &bs) {
 }
 
 TableRef blinds_tab() {
-    const int v = uiv();
+    const int v = uiv("run_info_blinds");
     if (v <= 1) return current_blinds();
     const std::vector<const char *> bs = visible_blinds();
     if (v == 2) {
@@ -1120,7 +1139,7 @@ Value voucher_title(double s) {
 }
 
 TableRef vouchers_tab() {
-    const int v = uiv();
+    const int v = uiv("run_info_vouchers");
     if (v <= 1) return used_vouchers();
     const std::vector<Value> vs = redeemed_vouchers();
     if (vs.empty()) return used_vouchers();
@@ -1201,8 +1220,8 @@ Value stake_body(int s, double f) {
 TableRef stake_detail(int s, double f) { return root_of(A({stake_head(s, f), stake_body(s, f)}), 0.15, col("BLACK")); }
 
 TableRef stake_tab() {
-    const int v = uiv();
-    if (v <= 1) return current_stake();
+    const int v = uiv("run_info_stake");
+    if (v <= 1) return current_stake(v == 1 ? (gv("stake").num() > 5 ? 1.6 : 1.9) : 1);  // (A: the current stake larger)
     const int stake = (int)gv("stake").num();
     std::vector<int> all = {stake};
     for (int i = stake - 1; i >= 2; i--) all.push_back(i);
@@ -1243,7 +1262,7 @@ TableRef run_info() {
     if (gv("stake").num() > 1) tabs->push(tab("b_stake", false, stake_tab));
     // (the layout variants: each tab as tall as it needs, the menu is zoomed to fit)
     return create_UIBox_generic_options(
-        vl::T({{"contents", Value(A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", uiv() >= 2 ? 0 : 8}, {"snap_to_nav", true}})))}))}}));
+        vl::T({{"contents", Value(A({Value(create_tabs(vl::T({{"tabs", Value(tabs)}, {"tab_h", uiv("run_info") >= 2 ? 0 : 8}, {"snap_to_nav", true}})))}))}}));
 }
 
 void register_run_info_callbacks() {

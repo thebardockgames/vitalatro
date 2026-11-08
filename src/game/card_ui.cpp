@@ -765,10 +765,12 @@ Value merged_rows(const Value &rows) {
 }
 }  // namespace
 
+const char *card_ui_screen(const Card *) { return G.STATE == SHOP && !G.OVERLAY_MENU ? "shop_card" : "card_popup"; }
+
 // Vitalatro, Vita layout variant 4: a card's description is a large panel docked at the screen's
 // top left (over the HUD), not a bubble beside the card (in a run, outside the overlay menus)
 bool popup_docked(const Card *card) {
-    return G.ui_variant() == 4 && G.STAGE == RUN && !G.OVERLAY_MENU && card && !card->jimbo;
+    return G.ui_variant(card_ui_screen(card)) == 4 && G.STAGE == RUN && !G.OVERLAY_MENU && card && !card->jimbo;
 }
 
 TableRef card_h_popup(Card *card) {
@@ -801,7 +803,7 @@ TableRef card_h_popup(const TableRef &AUT, const Value &center, Card *card) {
 
     // Vitalatro, Vita layout variants: 2 XL (larger text, the lines joined in pairs), 3 clearer (the
     // badges under the name, more room), 4 a docked panel (larger text; see popup_docked)
-    const int uv = G.ui_variant();
+    const int uv = G.ui_variant(card_ui_screen(card));
     const double desc_k = uv == 2 ? 1.4 : uv == 3 ? 1.15 : uv == 4 ? 1.2 : 1, badge_k = uv >= 2 ? 1.2 : 1;
     Value main_rows = AUT->get(K("main"));
     if (uv == 2) main_rows = merged_rows(main_rows);
@@ -1025,7 +1027,7 @@ UIBox *card_focus_button(Card *card, UIElement *parent, const std::string &type,
                                                       {"scale", 0.55}, {"shadow", true}}))}))}));
     } else if (type == "buy" || type == "redeem" || type == "use" || type == "select") {
         const char *k = type == "buy" ? "b_buy" : type == "redeem" ? "b_redeem" : type == "use" ? "b_use" : "b_select";
-        contents = nd(UIT_T, vl::T({{"text", localize(k)}, {"colour", colour("WHITE")}, {"scale", type == "select" ? (G.ui_variant() >= 2 ? 0.38 : 0.3) : 0.5}}));
+        contents = nd(UIT_T, vl::T({{"text", localize(k)}, {"colour", colour("WHITE")}, {"scale", type == "select" ? (G.ui_variant("booster_pack") >= 2 ? 0.38 : 0.3) : 0.5}}));
     } else if (type == "buy_and_use") {
         contents = nd(UIT_C, vl::T({{"align", "cr"}}),
                       list({nd(UIT_R, vl::T({{"align", "cr"}, {"maxw", 1}}),
@@ -1067,7 +1069,7 @@ UIBox *card_focus_button(Card *card, UIElement *parent, const std::string &type,
     t0.w = t0.h = 0;
     const double ox = (sell ? -1 : 1) * (card_width - 0.17 - card->T->w / 2);
     // (Vitalatro, Vita layout variants: 1.15x larger still)
-    const double k = focus_button_scale() * (G.ui_variant() >= 2 ? 1.15 : 1);
+    const double k = focus_button_scale() * (G.ui_variant(card_ui_screen(card)) >= 2 ? 1.15 : 1);
     const double oy = (type == "buy_and_use" ? 0.6 : buy_and_use ? -0.6 : 0) * k;
     // Vitalatro: with large menus on (not in frame comparisons), the button is built 1.4x larger;
     // it grows away from the card (aligned to the card's edge)

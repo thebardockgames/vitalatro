@@ -28,6 +28,9 @@ void register_card_ui_callbacks();
 class UIBox;
 UIBox *card_focus_ui(Card *card);
 void realign_focused_ui(Card *card);
+// the screen a card's description and buttons belong to (for G.ui_variant): "shop_card" in the shop,
+// "card_popup" elsewhere
+const char *card_ui_screen(const Card *card);
 // the size of the focus buttons (1, or 1.4 with large menus on)
 double focus_button_scale();
 // small HUD details that are unreadable on the Vita's screen (button pips, card area counts):

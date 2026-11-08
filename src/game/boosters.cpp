@@ -50,7 +50,7 @@ TableRef create_UIBox_pack(const char *title_key, double width_mult, double widt
                                 vl::T({{"card_limit", size}, {"type", "consumeable"}, {"highlight_limit", 1}}));
     auto dyna = [](TableRef cfg) { return nd(UIT_O, vl::T({{"object", obj(new DynaText(cfg))}})); };
     // (Vitalatro, Vita layout variants: 2 and 4 the texts larger, 3 the title and the skip button largest)
-    const int uv = G.ui_variant();
+    const int uv = G.ui_variant("booster_pack");
     const double tk = uv == 3 ? 1.3 : uv >= 2 ? 1.25 : 1, sk = uv == 3 ? 1.4 : uv >= 2 ? 1.3 : 1;
     Value white = Value(A({G.colour("WHITE")}));
     TableRef title = vl::T({{"string", localize(title_key)}, {"colours", white}, {"shadow", true}, {"rotate", true}, {"bump", true}, {"spacing", 2},

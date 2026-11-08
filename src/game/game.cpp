@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <functional>
 #include <memory>
@@ -256,10 +257,25 @@ bool Globals::vita_menus() const {
     return !no_zoom && SETTINGS && SETTINGS->get(K("vl_menu_style")).num() != 2;
 }
 
-int Globals::ui_variant() const {
+int Globals::ui_variant(const char *screen) const {
     if (!vita_menus()) return 0;
-    const int v = (int)SETTINGS->get(K("vl_ui_variant")).num();
-    return v >= 1 && v <= 4 ? v : 1;
+    const int v = (int)SETTINGS->get(K("vl_ui_variant")).num();  // (the gallery's override; nil/0: the choices)
+    if (v >= 1 && v <= 4) return v;
+    // the layout chosen for each screen (A 1, B 2, C 3, D 4); the screens not listed use A
+    static const std::pair<const char *, int> chosen[] = {
+        {"options", 2}, {"settings", 3}, {"language_select", 2}, {"credits", 3}, {"customize_deck", 4},
+        {"profile", 3}, {"stats", 1}, {"card_stats", 4}, {"collection", 1}, {"collection_jokers", 2},
+        {"collection_tarots", 2}, {"collection_vouchers", 2}, {"collection_enhancements", 2}, {"collection_boosters", 2},
+        {"collection_decks", 2}, {"collection_tags", 2}, {"collection_blinds", 2}, {"run_setup_new", 1},
+        {"run_setup_continue", 1}, {"run_setup_challenges", 2}, {"challenge_list", 1}, {"blind_select", 2},
+        {"hand", 2}, {"card_popup", 2}, {"deck_peek", 1}, {"deck_view", 1}, {"run_info_hands", 1},
+        {"run_info_blinds", 1}, {"run_info_vouchers", 1}, {"run_info_stake", 1}, {"round_eval", 2}, {"shop", 2},
+        {"shop_card", 1}, {"booster_pack", 2}, {"game_over", 1}, {"unlock", 2}, {"unlock_deck", 3},
+    };
+    if (screen)
+        for (const auto &c : chosen)
+            if (std::strcmp(c.first, screen) == 0) return c.second;
+    return 1;
 }
 
 bool Globals::large_menus() const {
