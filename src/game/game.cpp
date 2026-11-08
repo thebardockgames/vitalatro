@@ -256,6 +256,12 @@ bool Globals::vita_menus() const {
     return !no_zoom && SETTINGS && SETTINGS->get(K("vl_menu_style")).num() != 2;
 }
 
+int Globals::ui_variant() const {
+    if (!vita_menus()) return 0;
+    const int v = (int)SETTINGS->get(K("vl_ui_variant")).num();
+    return v >= 1 && v <= 4 ? v : 1;
+}
+
 bool Globals::large_menus() const {
     static const bool no_zoom = std::getenv("VL_NO_ZOOM") != nullptr;  // frame comparisons with the original
     return !no_zoom && SETTINGS && (vita_menus() || SETTINGS->get(K("vl_large_menus")).truthy());

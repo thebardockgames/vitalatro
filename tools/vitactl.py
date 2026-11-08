@@ -33,7 +33,7 @@ import time
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 7777
+PORT = int(os.environ.get("VL_DEV_PORT", "7777"))  # (VL_DEV_PORT: another PC dev build)
 SHADER_DIR = os.path.join(ROOT, 'build', 'assets_vita', 'shaders')
 SHADER_CACHE = os.path.join(ROOT, 'build', 'vitactl_shaders.json')
 

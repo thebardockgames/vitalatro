@@ -25,6 +25,11 @@
 #include "gfx/gfx.h"
 
 namespace vl::dev {
+// the port: kPort, or VL_DEV_PORT (PC: several dev builds side by side)
+static int dev_port() {
+    static const int p = std::getenv("VL_DEV_PORT") ? std::atoi(std::getenv("VL_DEV_PORT")) : kPort;
+    return p;
+}
 namespace {
 
 bool g_running = false;
@@ -123,13 +128,13 @@ void serve_client(int c) {
 void server_loop() {
     int l = -1;
     for (int tries = 0; l < 0; tries++) {
-        l = platform::tcp_listen(kPort);
+        l = platform::tcp_listen(dev_port());
         if (l < 0) {
-            if (tries == 0) platform::log("dev: cannot listen on %d yet, retrying", kPort);
+            if (tries == 0) platform::log("dev: cannot listen on %d yet, retrying", dev_port());
             time_sleep(1);
         }
     }
-    platform::log("dev: listening on %s:%d", platform::local_ip().c_str(), kPort);
+    platform::log("dev: listening on %s:%d", platform::local_ip().c_str(), dev_port());
     for (;;) {
         int c = platform::tcp_accept(l);
         if (c < 0) {

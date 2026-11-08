@@ -226,6 +226,10 @@ struct Globals {
     // Vitalatro: the menu style (SETTINGS.vl_menu_style): 1 the new menus laid out for the Vita (always
     // large), 2 the classic ones (large or not: SETTINGS.vl_large_menus)
     bool vita_menus() const;
+    // the Vita menus' layout under review (SETTINGS.vl_ui_variant, set by the dev server for the layout
+    // gallery): 1 larger text (the default), 2 one column, 3 tabs / pages, 4 list + detail; 0 with the
+    // classic menus
+    int ui_variant() const;
     bool large_menus() const;  // the overlay menus enlarged: the Vita menus, or the classic ones large (not VL_NO_ZOOM)
     // GPU bench (hold L+R): 0 normal, 1 no CRT pass, 2 no background, 3 no overlay menu, 4 no cards,
     // 5 overlay unzoomed, 6 no occlusion pre-pass, 7 card effect shaders
