@@ -1389,12 +1389,17 @@ void add_round_eval_row(const TableRef &config) {
                 const char *key = hands ? "remaining_hand_money" : interest ? "interest" : "remaining_discard_money";
                 left_text->push(Value(node(UIT_T, vl::T({{"text", disp}, {"scale", 0.8 * scale}, {"colour", G.colour(hands ? "BLUE" : interest ? "MONEY" : "RED")},
                                                          {"shadow", true}, {"juice", true}}))));
-                left_text->push(Value(node(UIT_O, vl::T({{"object", dyna({{"string", Value(A({Value(" " + localize(vl::T({{"type", "variable"}, {"key", key}, {"vars", vars}})).to_string())}))},
-                                                                          {"colours", Value(A({ui("TEXT_LIGHT")}))},
-                                                                          {"shadow", true},
-                                                                          {"pop_in", 0},
-                                                                          {"scale", 0.4 * scale},
-                                                                          {"silent", true}})}}))));
+                TableRef t = vl::T({
+                    {"string", Value(A({Value(" " + localize(vl::T({{"type", "variable"}, {"key", key}, {"vars", vars}})).to_string())}))},
+                    {"colours", Value(A({ui("TEXT_LIGHT")}))},
+                    {"shadow", true},
+                    {"pop_in", 0},
+                    {"scale", 0.4 * scale},
+                    {"silent", true}});
+                // (Vitalatro, Vita menus: a long text (the interest's) squeezed into its column, the
+                // panel would grow over the deck)
+                if (G.vita_menus()) t->set("maxw", width * 0.7 - 0.75 * scale);
+                left_text->push(Value(node(UIT_O, vl::T({{"object", Value((Object *)new DynaText(t))}}))));
             } else if (name.find("joker") != std::string::npos) {
                 Card *c = cfg->get(K("card")).as<Card>();
                 Value center = c->config->get(K("center"));
@@ -1405,9 +1410,11 @@ void add_round_eval_row(const TableRef &config) {
                                                                           {"scale", 0.6 * scale},
                                                                           {"silent", true}})}}))));
             }
+            // (Vitalatro, Vita menus: the text's column wider, the dollars' narrower; the same width)
+            const double lw = G.vita_menus() ? 0.7 : 0.55, rw = G.vita_menus() ? 0.3 : 0.45;
             TableRef full_row = node(UIT_R, vl::T({{"align", "cm"}, {"minw", 5}}),
-                                     A({Value(node(UIT_C, vl::T({{"padding", 0.05}, {"minw", width * 0.55}, {"minh", 0.61}, {"align", "cl"}}), left_text)),
-                                        Value(node(UIT_C, vl::T({{"padding", 0.05}, {"minw", width * 0.45}, {"align", "cr"}}),
+                                     A({Value(node(UIT_C, vl::T({{"padding", 0.05}, {"minw", width * lw}, {"minh", 0.61}, {"align", "cl"}}), left_text)),
+                                        Value(node(UIT_C, vl::T({{"padding", 0.05}, {"minw", width * rw}, {"align", "cr"}}),
                                                    A({Value(node(UIT_C, vl::T({{"align", "cm"}, {"id", Value("dollar_" + name)}}), A({})))})))}));
             if (name == "blind1") game_blind()->juice_up_blind();
             round_eval()->add_child(full_row, round_eval()->get_UIE_by_ID(bonus ? "bonus_round_eval" : "base_round_eval"));
