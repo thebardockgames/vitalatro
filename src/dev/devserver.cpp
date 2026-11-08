@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -361,6 +362,28 @@ void run_command(Request *r) {
         if (!b) return finish(r, false, "no blind");
         b->chips = std::atof(arg(0, "1").c_str());
         finish(r, true, "");
+    } else if (c == "focus") {
+        // focus: what the controller has focused (the element's button/id/func, its first text, its
+        // box in tiles): for checking the d-pad navigation of a menu
+        Node *n = G.CONTROLLER ? G.CONTROLLER->focused.target.get() : nullptr;
+        if (!n) return finish(r, true, "none");
+        std::string text;
+        std::function<void(Node *)> find_text = [&](Node *x) {
+            if (!text.empty() || !x) return;
+            if (x->config) {
+                Value t = x->config->get(Value("text"));
+                if (t.is_str() || t.is_num()) { text = t.to_string(); return; }
+                Value rt = x->config->get(Value("ref_table")), rv = x->config->get(Value("ref_value"));
+                if (rt.is_table() && rv.truthy()) { Value v = rt.get(rv); if (v.is_str() || v.is_num()) { text = v.to_string(); return; } }
+            }
+            x->children.each([&](Str *, Node *ch) { find_text(ch); });
+        };
+        find_text(n);
+        auto cfg = [&](const char *k) { return n->config ? n->config->get(Value(k)).to_string() : std::string(); };
+        char buf[512];
+        std::snprintf(buf, sizeof buf, "%s button=%s id=%s func=%s text=\"%s\" box=%.2f,%.2f %.2fx%.2f", typeid(*n).name(), cfg("button").c_str(),
+                      cfg("id").c_str(), cfg("func").c_str(), text.c_str(), n->T->x, n->T->y, n->T->w, n->T->h);
+        finish(r, true, buf);
     } else if (c == "touchstate") {
         // touchstate: the controller's touch/tap state (why a tap did or did not reach a card)
         Controller &C = *G.CONTROLLER;
