@@ -107,6 +107,11 @@ void Controller::update(double dt) {
         G.E_MANAGER->add_event(std::move(c));
     }
 
+    // (a new overlay menu; one that snapped to an element as it was built keeps that one)
+    if (G.OVERLAY_MENU.get() != vl_overlay_seen) {
+        vl_overlay_seen = G.OVERLAY_MENU.get();
+        vl_default_focus_in = vl_overlay_seen && G.vita_menus() && !(snap_cursor_to.active && snap_cursor_to.is_node) ? 3 : 0;
+    }
     if (G.OVERLAY_MENU) overlay_timer += dt;
     else overlay_timer = 0;
     if (overlay_timer > 1.5) locks.erase("frame");
@@ -165,6 +170,19 @@ void Controller::update(double dt) {
             }
             if (focused.prev_target != focused.target && focused.prev_target) focused.prev_target->states.focus.is = false;
             snap_cursor_to = Snap{};
+        }
+    }
+
+    // Vitalatro (the Vita menus): a menu without a snap_to element focuses its first element (the
+    // original leaves the focus on whatever lies under the hidden cursor: often nothing, or Back, so
+    // the first press of the d-pad jumped from wherever the previous menu's button was)
+    if (vl_default_focus_in > 0 && --vl_default_focus_in == 0 && HID.controller && G.vita_menus()) {
+        if (Node *d = default_focus()) {
+            if (focused.target) focused.target->states.focus.is = false;
+            focused.prev_target = focused.target;
+            focused.target = d;
+            d->states.focus.is = true;
+            update_cursor();
         }
     }
 
@@ -441,10 +459,13 @@ void Controller::mod_cursor_context_layer(int delta) {
 }
 
 void Controller::snap_to(Node *node, const XY *T) {
+    // (the Vita menus: Back is the last element of a menu, not where it opens; default_focus picks the first)
+    if (node && G.OVERLAY_MENU && !T && G.vita_menus() && node->config && node->config->get(K("id")).equals("overlay_menu_back_button")) return;
     snap_cursor_to.active = true;
     snap_cursor_to.node = node;
     snap_cursor_to.T = T ? *T : XY{};
     snap_cursor_to.is_node = node != nullptr;
+    if (node) vl_default_focus_in = 0;
 }
 
 namespace {
@@ -889,6 +910,12 @@ void Controller::update_focus(char dir) {
 
     if (focused.target) {
         focused.target->states.focus.is = false;
+        // (the enlarged overlay: an element focused before it was first drawn zoomed (a snap_to as the
+        // menu opens) had the cursor put at its unzoomed place, which it no longer covers: put the
+        // cursor on it again rather than losing the focus to whatever lies under the cursor)
+        if (G.overlay_zoom.on && !HID.axis_cursor && !HID.touch && !HID.mouse && focused.target->zoomed &&
+            is_node_focusable(focused.target.get()) && !focused.target->collides_with_point({G.CURSOR->T->x, G.CURSOR->T->y}))
+            update_cursor();
         if (!is_node_focusable(focused.target.get()) ||
             !focused.target->collides_with_point({G.CURSOR->T->x, G.CURSOR->T->y}) || HID.axis_cursor)
             focused.target = nullptr;
@@ -917,6 +944,7 @@ void Controller::update_focus(char dir) {
         });
     }
 
+    const bool vita = G.vita_menus();
     if (!focusables.empty()) {
         if (dir) {
             Card *fc = focused.target && focused.target->is_card() ? static_cast<Card *>(focused.target.get()) : nullptr;
@@ -925,23 +953,32 @@ void Controller::update_focus(char dir) {
                 if (nu_rank > (int)G.hand->cards.size()) nu_rank = 1;
                 if (nu_rank == 0) nu_rank = (int)G.hand->cards.size();
                 if (nu_rank != fc->rank) focus_list.push_back({NodeRef(G.hand->cards[nu_rank - 1].get()), 0});
+            } else if (vita && !focused.target && !(hovering.target && hovering.target->states.focus.can) && G.OVERLAY_MENU && default_focus()) {
+                // (the Vita menus: a press with nothing focused focuses the menu's first element)
+                focus_list.push_back({NodeRef(default_focus()), 0});
             } else {
             XY cp{G.CURSOR->T->x - G.ROOM->T->x, G.CURSOR->T->y - G.ROOM->T->y};
+            // the box the move starts from (a point: the cursor)
+            float sx0 = cp.x, sy0 = cp.y, sx1 = cp.x, sy1 = cp.y;
             if (focused.target) {
                 Node *ft = focused.target.get();
                 Value fa = focus_args(ft);
                 if (fa.is_table() && fa["funnel_to"].truthy()) ft = fa["funnel_to"].as<Node>();
                 cp = {ft->T->x + 0.5f * ft->T->w, ft->T->y + 0.5f * ft->T->h};
+                sx0 = ft->T->x, sy0 = ft->T->y, sx1 = ft->T->x + ft->T->w, sy1 = ft->T->y + ft->T->h;
             } else if (hovering.target && hovering.target->states.focus.can) {
                 cp = hovering.target->put_focused_cursor();
                 cp = {cp.x / px_per_unit(), cp.y / px_per_unit()};
                 if (hovering.target->zoomed) cp = G.overlay_zoom.unzoom(cp);
                 cp.x -= G.ROOM->T->x;
                 cp.y -= G.ROOM->T->y;
+                sx0 = sx1 = cp.x, sy0 = sy1 = cp.y;
             }
             for (auto &vr : focusables) {
                 Node *v = vr.get();
-                if (v == hovering.target.get() || v == focused.target.get()) continue;
+                // (the Vita menus: what the cursor hovers is the focused element or a part of it; one
+                // the cursor merely lies over is still a place to move to)
+                if ((v == hovering.target.get() && !(vita && focused.target)) || v == focused.target.get()) continue;
                 bool eligible = false;
                 Value fa = focus_args(v);
                 if (fa.is_table() && fa["funnel_to"].truthy()) {
@@ -950,6 +987,36 @@ void Controller::update_focus(char dir) {
                 }
                 XY fv{v->T->x + 0.5f * v->T->w - cp.x, v->T->y + 0.5f * v->T->h - cp.y};
                 Value nav = fa.is_table() ? fa["nav"] : Value();
+                if (vita) {
+                    // (the deck's View button lies on the deck, which the cursor then also covers and the
+                    // focus is lost there: the pad has R2 for it)
+                    if (v->config->get(K("button")).equals("deck_info")) continue;
+                    // Vitalatro (the Vita menus, laid out in columns: labels left, controls right; a list
+                    // left, its detail right): the original takes only what lies within 45 degrees of the
+                    // centre of the focused element, so from a wide row (the tabs, Back) the element just
+                    // below in a side column did not count and the press skipped it, or went to Back. Here
+                    // anything whose centre is past this one's in that direction counts, the nearest along
+                    // the press first; one beside this one's span (a gap across it) costs more, and so does
+                    // its centre's offset across (within a grid: the card right below, not the neighbour)
+                    const bool vert = dir == 'U' || dir == 'D';
+                    const float sign = (dir == 'D' || dir == 'R') ? 1.f : -1.f;
+                    const float along = sign * (vert ? fv.y : fv.x);
+                    float c0 = vert ? v->T->x : v->T->y, c1 = c0 + (vert ? v->T->w : v->T->h);
+                    float s0 = vert ? sx0 : sy0, s1 = vert ? sx1 : sy1;
+                    float gap = std::max(0.f, std::max(c0, s0) - std::min(c1, s1));
+                    float across = std::fabs(vert ? fv.x : fv.y);
+                    // (one mostly level with this one along the press is beside it, not past it: the
+                    // next card of a row whose tilt lowers it a little, Back under a button to its right)
+                    float p0 = vert ? v->T->y : v->T->x, p1 = p0 + (vert ? v->T->h : v->T->w);
+                    float q0 = vert ? sy0 : sx0, q1 = vert ? sy1 : sx1;
+                    float level = std::min(p1, q1) - std::max(p0, q0);
+                    bool beside = level > 0 && level > 0.5f * std::min(p1 - p0, q1 - q0);
+                    bool same_row = nav.equals("wide") && !vert && std::fabs(fv.y) < v->T->h / 2;
+                    bool same_col = nav.equals("tall") && vert && std::fabs(fv.x) < v->T->w / 2;
+                    if ((along > 0.1f && !beside) || same_row || same_col)
+                        focus_list.push_back({NodeRef(v), std::max(along, 0.f) + 1.5f * gap + 0.5f * across});
+                    continue;
+                }
                 if (nav.truthy()) {
                     if (nav.equals("wide")) {
                         if (fv.y > 0.1f && dir == 'D') eligible = true;
@@ -1108,6 +1175,26 @@ bool Controller::capture_focused_input(const std::string &button, const std::str
     }
     (void)dt;
     return ret;
+}
+
+Node *Controller::default_focus() {
+    if (!G.OVERLAY_MENU) return nullptr;
+    Node *best = nullptr, *fallback = nullptr;
+    float by = 0, bx = 0;
+    G.MOVEABLES.each([&](Moveable *v) {
+        if (!is_node_focusable(v)) return;
+        Value id = v->config->get(K("id"));
+        Value fa = focus_args(v);
+        bool tab = id.equals("tab_shoulders") || (v->parent && v->parent->config && v->parent->config->get(K("id")).equals("tab_shoulders"));
+        if (tab || id.equals("overlay_menu_back_button") || (fa.is_table() && fa["funnel_from"].truthy())) {
+            if (!fallback || tab) fallback = v;
+            return;
+        }
+        // reading order: top to bottom (a row: centres within 0.3), then left to right
+        float y = v->T->y + v->T->h / 2, x = v->T->x;
+        if (!best || y < by - 0.3f || (std::fabs(y - by) <= 0.3f && x < bx)) best = v, by = y, bx = x;
+    });
+    return best ? best : fallback;
 }
 
 void Controller::navigate_focus(char dir) {

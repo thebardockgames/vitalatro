@@ -612,7 +612,7 @@ void UIElement::set_values(const Transform &Tn, bool recalculate) {
                 Node *target = cv(config, K("button_UIE")).truthy() ? cv(config, K("button_UIE")).as<Node>() : this;
                 G.CONTROLLER->add_to_registry(target, std::string(f->get(K("button")).str()));
             }
-            if (f->get(K("snap_to")).truthy()) G.CONTROLLER->snap_to(this);
+            if (f->get(K("snap_to")).truthy() && !G.CONTROLLER->no_snap) G.CONTROLLER->snap_to(this);
             if (f->get(K("funnel_to")).truthy()) {
                 UIElement *p = parent_uie();
                 while (p) {
@@ -810,6 +810,9 @@ void UIElement::update_object() {
 }
 
 void UIElement::draw_self() {
+    // (every element drawn, not only those in the draw hash: a focused option cycle or tab bar puts
+    // the controller's cursor where it is seen, inside the enlarged overlay)
+    zoomed = G.drawing_zoomed;
     if (!states.visible) {
         if (cb(config, K("force_focus"))) add_to_drawhash(this);
         return;
