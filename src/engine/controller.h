@@ -65,6 +65,9 @@ public:
     void update_focus(char dir = 0);
     bool capture_focused_input(const std::string &button, const std::string &input_type, double dt);
     void navigate_focus(char dir = 0);
+    // Vitalatro (the Vita menus): the element a menu focuses when nothing chose one (snap_to): the
+    // first focusable in reading order, past its tab bar and Back when it has anything else
+    Node *default_focus();
 
     // Node:remove clears every reference the controller holds to the node.
     void forget(Node *n);
@@ -114,6 +117,17 @@ public:
         XY T;
         bool is_node = false;
     } snap_cursor_to;
+    // Vitalatro (the Vita menus): a new overlay menu that set no snap_to gets default_focus() once laid out
+    Node *vl_overlay_seen = nullptr;
+    int vl_default_focus_in = 0;
+    // Vitalatro: while > 0, a UI built does not take the focus with its snap_to elements (a detail pane
+    // or a page rebuilt as the focus moves over a list or a pager: the focus stays where it went)
+    int no_snap = 0;
+    struct NoSnap {
+        Controller &c;
+        explicit NoSnap(Controller &c) : c(c) { c.no_snap++; }
+        ~NoSnap() { c.no_snap--; }
+    };
 
     struct ContextEntry {
         NodeRef node;

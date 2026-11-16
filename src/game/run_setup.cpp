@@ -116,6 +116,7 @@ std::map<std::string, std::function<TableRef(int)>> &detail_fns() {
 }
 // puts a new UIBox(def) as the object of e (a UIT_O slot), then lays the menu out again
 void fill_slot(UIElement *e, const TableRef &def) {
+    Controller::NoSnap keep_focus(*G.CONTROLLER);  // (the focus stays on the list entry / the page cycle)
     if (Node *o = e->config->get(K("object")).as<Node>()) o->remove();
     e->config->set("object", obj(new UIBox(def, vl::T({{"offset", Value(vl::T({{"x", 0}, {"y", 0}}))}, {"align", "cm"}, {"parent", obj(e)}}))));
     e->box->recalculate();

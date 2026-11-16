@@ -211,6 +211,7 @@ void show_detail(UIElement *e) {
         if (u != e && u->config->get(K("vl_holder")) == hid) u->config->set(K("chosen"), false);
     });
     e->config->set(K("chosen"), "vert");
+    Controller::NoSnap keep_focus(*G.CONTROLLER);
     replace_object(h, TableRef(f->call(e->config->get(K("vl_arg"))).table()));
 }
 Value detail_fn(std::function<TableRef(const Value &)> f) {
@@ -320,6 +321,7 @@ void ensure_variant_funcs() {
                 if (ctrl ? c->states.focus.is : c->states.hover.is) pick = c.get();
         if (!pick || h->config->get(K("vl_card")).as<Card>() == pick) return;
         h->config->set("vl_card", Value((Object *)pick));
+        Controller::NoSnap keep_focus(*G.CONTROLLER);
         replace_object(h, card_detail_def(pick, h->config->get(K("vl_k")).num(), h->config->get(K("vl_w")).num(), h->config->get(K("vl_h")).num(),
                                           h->config->get(K("vl_beside")).truthy()));
     };
@@ -3002,6 +3004,7 @@ TableRef collection_cards_variant(const std::string &kind) {
         G.FUNCS_T["vl_collection_page"] = [](const TableRef &a) {
             Value cc = a ? a->get(K("cycle_config")) : Value();
             if (!cc.truthy()) return;
+            Controller::NoSnap keep_focus(*G.CONTROLLER);
             for (auto &area : G.your_collection)
                 for (int i = (int)area->cards.size() - 1; i >= 0; i--) {
                     Card *c = area->remove_card(area->cards[i].get());
@@ -3122,7 +3125,7 @@ TableRef create_UIBox_your_collection() {
                            btn("your_collection_boosters", "b_booster_packs", "boosters", 5, {{"id", "your_collection_boosters"}}),
                            btn("your_collection_tags", "b_tags", "tags", 5, {{"id", "your_collection_tags"}}),
                            btn("your_collection_blinds", "b_blinds", "blinds", 5,
-                               {{"minh", 2.0}, {"id", "your_collection_blinds"}, {"focus_args", Value(vl::T({{"snap_to", true}}))}})}))}))}}));
+                               {{"minh", 2.0}, {"id", "your_collection_blinds"}, {"focus_args", Value(vl::T({{"snap_to", !G.vita_menus()}}))}})}))}))}}));
 }
 
 // Fills G.your_collection for a page (the *_page callbacks share it with the first page).
