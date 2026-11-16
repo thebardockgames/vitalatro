@@ -395,6 +395,22 @@ void run_command(Request *r) {
             if (G.CONTROLLER->is_node_focusable(v)) out += (v == f ? "* " : "  ") + describe(v) + '\n';
         });
         finish(r, true, out);
+    } else if (c == "focuswhy") {
+        // focuswhy: the elements with a button or focus_args that the d-pad cannot reach, and the flags
+        // is_node_focusable looks at (hover.can, under_overlay, created_on_pause vs paused, visible, y)
+        std::string out;
+        G.MOVEABLES.each([&](Moveable *v) {
+            if (!v->config || G.CONTROLLER->is_node_focusable(v)) return;
+            Value fa = v->config->get(Value("focus_args"));
+            if (!fa.truthy() && !v->config->get(Value("button")).truthy()) return;
+            char b[360];
+            std::snprintf(b, sizeof b, "%s button=%s id=%s fa_type=%s hover.can=%d under_overlay=%d created_on_pause=%d paused=%d visible=%d box=%.2f,%.2f %.2fx%.2f\n",
+                          typeid(*v).name(), v->config->get(Value("button")).to_string().c_str(), v->config->get(Value("id")).to_string().c_str(),
+                          fa.is_table() ? fa.get(Value("type")).to_string().c_str() : "-", (int)v->states.hover.can, (int)v->under_overlay,
+                          (int)v->created_on_pause, (int)G.paused(), (int)v->states.visible, v->T->x, v->T->y, v->T->w, v->T->h);
+            out += b;
+        });
+        finish(r, true, out);
     } else if (c == "touchstate") {
         // touchstate: the controller's touch/tap state (why a tap did or did not reach a card)
         Controller &C = *G.CONTROLLER;
