@@ -1143,10 +1143,12 @@ TableRef settings_tab(const Value &tab) {
         bool es = G.LANG && G.LANG->key.compare(0, 2, "es") == 0;
         // the menu style: the new Vita menus, or the classic ones (large or not)
         const int style = G.vita_menus() ? 1 : 2;
-        Value style_cycle = cycle(Value(es ? "Men\u00fas" : "Menus"),
-                                  vl::T({{"w", 4}, {"scale", 0.8},
-                                         {"options", Value(A({Value(es ? "Nuevos (Vita)" : "New (Vita)"), Value(es ? "Cl\u00e1sicos" : "Classic")}))},
-                                         {"opt_callback", "vl_change_menu_style"}, {"current_option", style}}));
+        Value style_cycle;  // (hidden while the new menus are switched off)
+        if (Globals::VITA_MENUS_AVAILABLE)
+            style_cycle = cycle(Value(es ? "Men\u00fas" : "Menus"),
+                                vl::T({{"w", 4}, {"scale", 0.8},
+                                       {"options", Value(A({Value(es ? "Nuevos (Vita)" : "New (Vita)"), Value(es ? "Cl\u00e1sicos" : "Classic")}))},
+                                       {"opt_callback", "vl_change_menu_style"}, {"current_option", style}}));
         Value large;
         if (style == 2)
             large = toggle(Value(es ? "Men\u00fas grandes" : "Large menus"), vl::T({{"ref_table", Value(G.SETTINGS)}, {"ref_value", "vl_large_menus"}}));
@@ -3125,7 +3127,7 @@ TableRef create_UIBox_your_collection() {
                            btn("your_collection_boosters", "b_booster_packs", "boosters", 5, {{"id", "your_collection_boosters"}}),
                            btn("your_collection_tags", "b_tags", "tags", 5, {{"id", "your_collection_tags"}}),
                            btn("your_collection_blinds", "b_blinds", "blinds", 5,
-                               {{"minh", 2.0}, {"id", "your_collection_blinds"}, {"focus_args", Value(vl::T({{"snap_to", !G.vita_menus()}}))}})}))}))}}));
+                               {{"minh", 2.0}, {"id", "your_collection_blinds"}, {"focus_args", Value(vl::T({{"snap_to", !G.vita_nav()}}))}})}))}))}}));
 }
 
 // Fills G.your_collection for a page (the *_page callbacks share it with the first page).

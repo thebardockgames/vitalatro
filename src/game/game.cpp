@@ -283,7 +283,8 @@ void draw_popup_enlarged(Node *v, float scale, const Moveable *about) { draw_pop
 
 bool Globals::vita_menus() const {
     static const bool no_zoom = std::getenv("VL_NO_ZOOM") != nullptr;  // frame comparisons with the original
-    return !no_zoom && SETTINGS && SETTINGS->get(K("vl_menu_style")).num() != 2;
+    static const bool dev_on = std::getenv("VL_VITA_MENUS") != nullptr;  // (PC dev: the new menus anyway)
+    return !no_zoom && (VITA_MENUS_AVAILABLE || dev_on) && SETTINGS && SETTINGS->get(K("vl_menu_style")).num() != 2;
 }
 
 int Globals::ui_variant(const char *screen) const {

@@ -110,7 +110,7 @@ void Controller::update(double dt) {
     // (a new overlay menu; one that snapped to an element as it was built keeps that one)
     if (G.OVERLAY_MENU.get() != vl_overlay_seen) {
         vl_overlay_seen = G.OVERLAY_MENU.get();
-        vl_default_focus_in = vl_overlay_seen && G.vita_menus() && !(snap_cursor_to.active && snap_cursor_to.is_node) ? 3 : 0;
+        vl_default_focus_in = vl_overlay_seen && G.vita_nav() && !(snap_cursor_to.active && snap_cursor_to.is_node) ? 3 : 0;
     }
     if (G.OVERLAY_MENU) overlay_timer += dt;
     else overlay_timer = 0;
@@ -176,7 +176,7 @@ void Controller::update(double dt) {
     // Vitalatro (the Vita menus): a menu without a snap_to element focuses its first element (the
     // original leaves the focus on whatever lies under the hidden cursor: often nothing, or Back, so
     // the first press of the d-pad jumped from wherever the previous menu's button was)
-    if (vl_default_focus_in > 0 && --vl_default_focus_in == 0 && HID.controller && G.vita_menus()) {
+    if (vl_default_focus_in > 0 && --vl_default_focus_in == 0 && HID.controller && G.vita_nav()) {
         if (Node *d = default_focus()) {
             if (focused.target) focused.target->states.focus.is = false;
             focused.prev_target = focused.target;
@@ -460,7 +460,7 @@ void Controller::mod_cursor_context_layer(int delta) {
 
 void Controller::snap_to(Node *node, const XY *T) {
     // (the Vita menus: Back is the last element of a menu, not where it opens; default_focus picks the first)
-    if (node && G.OVERLAY_MENU && !T && G.vita_menus() && node->config && node->config->get(K("id")).equals("overlay_menu_back_button")) return;
+    if (node && G.OVERLAY_MENU && !T && G.vita_nav() && node->config && node->config->get(K("id")).equals("overlay_menu_back_button")) return;
     snap_cursor_to.active = true;
     snap_cursor_to.node = node;
     snap_cursor_to.T = T ? *T : XY{};
@@ -944,7 +944,7 @@ void Controller::update_focus(char dir) {
         });
     }
 
-    const bool vita = G.vita_menus();
+    const bool vita = G.vita_nav();
     if (!focusables.empty()) {
         if (dir) {
             Card *fc = focused.target && focused.target->is_card() ? static_cast<Card *>(focused.target.get()) : nullptr;

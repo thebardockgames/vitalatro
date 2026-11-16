@@ -225,7 +225,14 @@ struct Globals {
     bool drawing_zoomed = false;
     // Vitalatro: the menu style (SETTINGS.vl_menu_style): 1 the new menus laid out for the Vita (always
     // large), 2 the classic ones (large or not: SETTINGS.vl_large_menus)
+    // The new menus are switched off for now (the user is not convinced yet): their code stays, but
+    // vita_menus() is false, the Options > Graphics "Menus" choice is hidden and the classic menus are
+    // the only ones. Dev (PC): VL_VITA_MENUS=1 turns them on again, for the layout work and its tests.
+    static constexpr bool VITA_MENUS_AVAILABLE = false;
     bool vita_menus() const;
+    // The d-pad navigation fixes (the first element focused when a menu opens, no skipped buttons, no
+    // jump to Back): they apply to the classic menus too
+    bool vita_nav() const { return true; }
     // the Vita menus' layout of a screen (its id: "options", "shop", "run_setup_new"... see the table
     // in game.cpp): 1 "A" larger text, 2 "B" one column / XL, 3 "C" tabs / pages, 4 "D" list + detail;
     // 0 with the classic menus. Each screen has its chosen one; SETTINGS.vl_ui_variant 1..4 (set by the
