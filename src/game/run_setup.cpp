@@ -51,7 +51,7 @@ const char *setup_screen() {
 }
 int setup_uv() { return G.ui_variant(setup_screen()); }
 double setup_k() {
-    if (!G.vita_menus()) return 1;
+    if (setup_uv() < 1) return 1;
     const std::string t = G.SETTINGS->get(K("current_setup")).to_string();
     switch (setup_uv()) {  // (the layout variants)
     case 2: return t == "Continue" ? 1.6 : t == "New Run" ? 1.6 : 1;
@@ -62,7 +62,7 @@ double setup_k() {
 }
 // A (1) with the Vita menus: the width of the deck box and of the stake box (their arrows in line); 0 otherwise
 double setup_w() {
-    if (!G.vita_menus() || setup_uv() != 1) return 0;
+    if (setup_uv() != 1) return 0;
     return G.SETTINGS->get(K("current_setup")).to_string() == "Continue" ? 11.6 : 11.6;
 }
 // the factor a RUN_SETUP_check_* element was built with (config.vl_k; the deck viewer has none)
@@ -279,7 +279,7 @@ TableRef deck_stake_column(const Value &deck_key) {
     TableRef stake_col = new_table();
     bool valid = false;
     // (Vita menus: the stake bars taller and wider, filling the deck box's height)
-    const double kh = G.vita_menus() ? 1.5 : 1, kw = G.vita_menus() ? 1.3 : 1;
+    const double kh = setup_uv() >= 1 ? 1.5 : 1, kw = setup_uv() >= 1 ? 1.3 : 1;
     const int n = G.P_CENTER_POOLS->get(K("Stake")).table()->len();
     for (int i = n; i >= 1; i--) {
         const double w = wins.get(i).num();

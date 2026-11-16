@@ -229,6 +229,9 @@ struct Globals {
     // vita_menus() is false, the Options > Graphics "Menus" choice is hidden and the classic menus are
     // the only ones. Dev (PC): VL_VITA_MENUS=1 turns them on again, for the layout work and its tests.
     static constexpr bool VITA_MENUS_AVAILABLE = false;
+    // The one part of the new menus that is on: the run setup's New Run and Continue tabs (layout A: the
+    // deck and stake boxes aligned, larger texts and stake bars), with the classic large menus
+    static constexpr bool VITA_RUN_SETUP_AVAILABLE = true;
     bool vita_menus() const;
     // The d-pad navigation fixes (the first element focused when a menu opens, no skipped buttons, no
     // jump to Back): they apply to the classic menus too

@@ -288,7 +288,13 @@ bool Globals::vita_menus() const {
 }
 
 int Globals::ui_variant(const char *screen) const {
-    if (!vita_menus()) return 0;
+    if (!vita_menus()) {
+        static const bool no_zoom = std::getenv("VL_NO_ZOOM") != nullptr;  // frame comparisons with the original
+        if (!no_zoom && VITA_RUN_SETUP_AVAILABLE && SETTINGS && SETTINGS->get(K("vl_large_menus")).truthy() && screen &&
+            (std::strcmp(screen, "run_setup_new") == 0 || std::strcmp(screen, "run_setup_continue") == 0))
+            return 1;
+        return 0;
+    }
     const int v = (int)SETTINGS->get(K("vl_ui_variant")).num();  // (the gallery's override; nil/0: the choices)
     if (v >= 1 && v <= 4) return v;
     // the layout chosen for each screen (A 1, B 2, C 3, D 4); the screens not listed use A
