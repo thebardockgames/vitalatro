@@ -91,7 +91,7 @@
         'extraído con una app de copia de seguridad de APK).</li>',
       save_title: 'Opcional: trae tu partida de PC',
       save_body: 'Si juegas Balatro en Steam, elige la carpeta de tu guardado y el VPK la llevará dentro. En la Vita, ve ' +
-        'a <em>Perfil</em> y pulsa <strong>Import PC save</strong> (dos veces para confirmar). Lo que tuviera ese perfil ' +
+        'a <em>Perfil</em> y pulsa <strong>Importar partida de PC</strong> (dos veces para confirmar). Lo que tuviera ese perfil ' +
         'en la Vita se guarda antes en <span class="mono">before_import</span>.',
       save_drop_main: 'Elige la carpeta <span class="mono">Balatro</span> de tu guardado',
       save_drop_sub: 'o la carpeta de un perfil (<span class="mono">1</span>, <span class="mono">2</span>, ' +
@@ -103,7 +103,7 @@
         '2379780/pfx/drive_c/users/steamuser/AppData/Roaming/Balatro</span></li>' +
         '<li>Se copian el perfil, los desbloqueos y la partida en curso. Los logros de Steam no.</li>' +
         '<li>Tu guardado tampoco sale de tu dispositivo.</li>' +
-        '<li>De vuelta al PC: en la Vita, <strong>Export for PC</strong> (Perfil) los deja en ' +
+        '<li>De vuelta al PC: en la Vita, <strong>Exportar para PC</strong> (Perfil) los deja en ' +
         '<span class="mono">ux0:data/Vitalatro/export/</span>; cópialos sobre tu carpeta de guardado (con Steam Cloud ' +
         'desactivado para Balatro, o puede traer los viejos de vuelta).</li>',
       step2: 'Genera el VPK',

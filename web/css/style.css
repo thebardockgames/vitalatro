@@ -120,7 +120,7 @@ h2 {
 
 .step[aria-disabled="true"] { opacity: 0.6; }
 
-.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; overflow-wrap: anywhere; word-break: break-word; }
 
 .badge {
   font-family: var(--pixel);
@@ -257,3 +257,5 @@ footer {
 @media (prefers-reduced-motion: reduce) {
   .fill, .drop, .btn { transition: none; }
 }
+/* long paths and lists never run past their box */
+li, p, details { overflow-wrap: anywhere; }
