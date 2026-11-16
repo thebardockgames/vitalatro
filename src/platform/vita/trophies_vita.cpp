@@ -55,8 +55,12 @@ int sceNpTrophySetupDialogTerm(void);
 namespace vl::platform {
 namespace {
 
+// Trophies are switched off for now (code kept): no setup dialog, no unlocks. Set to true to bring them
+// back (the web builder's TROPHIES_ENABLED in web/js/worker.js must be on too, for the VPK's trophy pack).
+constexpr bool kTrophiesEnabled = false;
+
 enum class State { NotStarted, Dialog, Ready, Off };
-State g_state = State::NotStarted;
+State g_state = kTrophiesEnabled ? State::NotStarted : State::Off;
 int g_ctx = -1;
 VlTrophyFlags g_unlocked{};  // what the system has (kept current as unlocks are queued)
 std::vector<int> g_pending;  // unlocks asked for before the setup finished

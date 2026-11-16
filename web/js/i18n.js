@@ -149,6 +149,7 @@
     [/^Datos del juego$/, 'Game data'], [/^Fuentes \((.*)\)$/, 'Fonts ($1)'], [/^Fuentes$/, 'Fonts'],
     [/^Icono y LiveArea$/, 'Icon and LiveArea'], [/^Recursos listos$/, 'Assets ready'],
     [/^Descargando la base de Vitalatro y los iconos de los trofeos$/, 'Downloading the Vitalatro base and the trophy icons'],
+    [/^Descargando la base de Vitalatro$/, 'Downloading the Vitalatro base'],
     [/^Empaquetando el VPK$/, 'Packing the VPK'],
     [/^Esta copia es la versión (.*) de Balatro; Vitalatro necesita exactamente la (.*)\.$/,
       'This copy is Balatro version $1; Vitalatro needs exactly $2.'],

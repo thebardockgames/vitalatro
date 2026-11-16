@@ -79,6 +79,8 @@ function inspect(file) {
 // blocked, a browser without OffscreenCanvas) only leaves the trophies out; without the platinum
 // icon the builder draws one. The set's icon (the Trophies app's list) is the Steam store's header
 // image, cropped to 320x176; without it the builder draws one.
+// Switched off for now (the code stays): no icons are fetched and the VPK has no trophy pack.
+var TROPHIES_ENABLED = false;
 var TROPHY_SET_ICON = 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/2379780/7a85430784e4d613cdb0547414d8cf16ffa45747/header.jpg';
 var TROPHY_PLATINUM = 'https://m.exophase.com/psn/awards/l/8jj0347b.png';
 var TROPHY_CDN = 'https://shared.fastly.steamstatic.com/community_assets/images/apps/2379780/';
@@ -129,6 +131,7 @@ function trophyIcon(url, w, h, fit) {
 
 // the set's icon or null
 function trophySetIcon() {
+  if (!TROPHIES_ENABLED) return Promise.resolve(null);
   if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return Promise.resolve(null);
   return trophyIcon(TROPHY_SET_ICON, 320, 176, true).catch(function (e) {
     console.warn('trophy set icon not fetched (drawn instead):', e && e.message);
@@ -138,6 +141,7 @@ function trophySetIcon() {
 
 // [platinum or null, BAL_01..BAL_31], or null without the 31
 function trophyIcons() {
+  if (!TROPHIES_ENABLED) return Promise.resolve(null);
   if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') return Promise.resolve(null);
   var plat = trophyIcon(TROPHY_PLATINUM).catch(function (e) {
     console.warn('platinum icon not fetched (drawn instead):', e && e.message);
@@ -158,7 +162,7 @@ function build(saves) {
     M.onProgress = function (f, label) { progress(0.02 + 0.88 * f, label); };
     if (M._vlab_build() !== 0) throw new Error(info(M).error || 'error al generar los recursos');
     ready = false;
-    progress(0.9, 'Descargando la base de Vitalatro y los iconos de los trofeos');
+    progress(0.9, TROPHIES_ENABLED ? 'Descargando la base de Vitalatro y los iconos de los trofeos' : 'Descargando la base de Vitalatro');
     return Promise.all([getBase(), trophyIcons(), trophySetIcon()]).then(function (r) {
       var base = r[0], icons = r[1], setIcon = r[2];
       if (icons) icons.forEach(function (png, i) { if (png) M._vlab_trophy_icon(i, copyIn(M, png), png.length); });

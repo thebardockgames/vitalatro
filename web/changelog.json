@@ -6,7 +6,6 @@
         "No more crashes opening Jokers, Seals or Vouchers in the Collection",
         "The deck peek (hold L) is no longer covered by the joker count",
         "Import PC save / Export for PC buttons in the Profile screen",
-        "Trophies (with the NoTrpDrm plugin)",
         "The log (ux0:data/Vitalatro/log.txt) records what the game was doing, for bug reports"
       ],
       "es": [
@@ -14,7 +13,6 @@
         "Ya no se cierra al abrir Jokers, Sellos o Cupones en la Colección",
         "La vista de la baraja (mantener L) ya no queda tapada por el contador de jokers",
         "Botones Import PC save / Export for PC en la pantalla de Perfil",
-        "Trofeos (con el plugin NoTrpDrm)",
         "El log (ux0:data/Vitalatro/log.txt) registra qué hacía el juego, para reportar errores"
       ]
     }

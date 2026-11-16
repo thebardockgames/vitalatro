@@ -80,7 +80,7 @@
       download.href = downloadUrl;
       download.hidden = false;
       status(buildStatus, 'ok', T('built'), '(' + sizeMB(m.blob.size) + ')' + T('built_rest') +
-        (m.trophies ? T('with_trophies') : T('without_trophies')));
+        (m.trophies ? T('with_trophies') : ''));
       buildBtn.disabled = true;  // the worker let go of the game: pick the file again to rebuild
     } else if (m.type === 'error') {
       busy = false;
