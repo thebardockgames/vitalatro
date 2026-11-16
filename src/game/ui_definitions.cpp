@@ -2936,9 +2936,10 @@ CollGrid coll_grid(const std::string &kind, int v) {
     const bool booster = kind == "Booster", voucher = kind == "Voucher";
     // (the vouchers come in pairs, base and upgrade: an even number per row keeps each pair together)
     if (v == 2) {
-        if (kind == "Seal") return {1, 4, 1.4f};
-        if (kind == "Edition") return {1, 5, 1.3f};
-        if (kind == "Enhanced") return {1, 4, 1.3f};
+        // (a row that fills the panel leaves no room for the tilted cards: they touched its border)
+        if (kind == "Seal") return {1, 4, 1.2f};
+        if (kind == "Edition") return {1, 5, 1.15f};
+        if (kind == "Enhanced") return {1, 4, 1.15f};
         if (voucher) return {1, 4, 1.25f};
         if (booster) return {1, 4, 1.0f};
         if (kind == "Joker") return {2, 4, 1.2f};
@@ -3024,7 +3025,7 @@ TableRef collection_cards_variant(const std::string &kind) {
     const bool special = kind == "Seal" || kind == "Edition" || kind == "Enhanced";
     const float card_scale = kind == "Booster" ? 1.27f * g.scale : g.scale;
     for (int j = 1; j <= g.rows; j++)
-        yc.push_back(collection_area((g.cols + 0.25f) * G.CARD_W * card_scale, (kind == "Joker" ? 0.95f : 1.03f) * G.CARD_H * card_scale,
+        yc.push_back(collection_area((g.cols + 0.5f) * G.CARD_W * card_scale, (kind == "Joker" ? 0.95f : 1.03f) * G.CARD_H * card_scale,
                                      vl::T({{"card_limit", g.cols}, {"type", "title"}, {"highlight_limit", 0}, {"collection", !special || kind == "Edition"}})));
     std::vector<CardArea *> raw;
     for (auto &a : yc) raw.push_back(a.get());

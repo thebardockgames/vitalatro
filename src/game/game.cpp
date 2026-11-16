@@ -205,6 +205,35 @@ void draw_zoomed(Node *v) {
     gfx::pop();
 }
 
+// Vitalatro: a popup inside the enlarged overlay (a collection card's description...) drawn with the
+// overlay's zoom, then moved so that it lies inside the screen (it hung off the edge beside the
+// first or last card of a row that fills the panel)
+void draw_zoomed_popup(Node *v) {
+    auto *m = dynamic_cast<Moveable *>(v);
+    if (!m) {
+        draw_zoomed(v);
+        return;
+    }
+    const auto &z = G.overlay_zoom;
+    const float ppu = G.TILESCALE * G.TILESIZE, margin = 0.1f;
+    const float W = gfx::screen_width() / ppu, H = gfx::screen_height() / ppu;
+    const Transform &t = m->VT;
+    const XY a = z.zoom({t.x + G.ROOM->T->x, t.y + G.ROOM->T->y}), b = z.zoom({t.x + t.w + G.ROOM->T->x, t.y + t.h + G.ROOM->T->y});
+    float dx = 0, dy = 0;
+    if (b.x - a.x < W - 2 * margin) {
+        if (a.x < margin) dx = margin - a.x;
+        else if (b.x > W - margin) dx = W - margin - b.x;
+    }
+    if (b.y - a.y < H - 2 * margin) {
+        if (a.y < margin) dy = margin - a.y;
+        else if (b.y > H - margin) dy = H - margin - b.y;
+    }
+    gfx::push();
+    gfx::translate(dx * ppu, dy * ppu);
+    draw_zoomed(v);
+    gfx::pop();
+}
+
 // The overlay's panel is drawn up to 1.6x about its own centre, as large as fits the screen with a
 // small margin. Only its size matters, so the slide-in animation keeps one scale throughout (the
 // panels rest centred on the screen).
@@ -2036,7 +2065,7 @@ void Globals::draw() {
     static const bool popups_plain = std::getenv("VL_NO_ZOOM") != nullptr;
     const bool large_popups = !popups_plain && this->large_menus();
     I.POPUP.each([&](Node *v) {
-        if (overlay_zoom.on && in_overlay(v)) draw_zoomed(v);
+        if (overlay_zoom.on && in_overlay(v)) draw_zoomed_popup(v);
         else if (large_popups && !in_overlay(v)) draw_popup_large(v, vita_menus() ? 1.9f : 1.5f);  // (Vita menus: larger still)
         else draw_node(v);
     });
