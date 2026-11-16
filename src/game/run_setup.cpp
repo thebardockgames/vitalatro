@@ -278,17 +278,19 @@ TableRef deck_stake_column(const Value &deck_key) {
     const bool all = profile()->get(K("all_unlocked")).truthy();
     TableRef stake_col = new_table();
     bool valid = false;
+    // (Vita menus: the stake bars taller and wider, filling the deck box's height)
+    const double kh = G.vita_menus() ? 1.5 : 1, kw = G.vita_menus() ? 1.3 : 1;
     const int n = G.P_CENTER_POOLS->get(K("Stake")).table()->len();
     for (int i = n; i >= 1; i--) {
         const double w = wins.get(i).num();
         if ((du.truthy() && wins.get(i - 1).truthy()) || i == 1 || all) valid = true;
         stake_col->push(node(UIT_R,
                              vl::T({{"id", i}, {"align", "cm"}, {"colour", w > 0 ? col("GREY") : col("CLEAR")}, {"outline", 0}, {"outline_colour", col("WHITE")}, {"r", 0.1},
-                                    {"minh", 0.25}, {"minw", valid ? 0.45 : 0.25}, {"func", "RUN_SETUP_check_back_stake_highlight"}}),
-                             A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", valid ? 0.17 : 0.13}, {"minw", valid ? 0.37 : 0.13},
+                                    {"minh", 0.25 * kh}, {"minw", (valid ? 0.45 : 0.25) * kw}, {"func", "RUN_SETUP_check_back_stake_highlight"}}),
+                             A({node(UIT_R, vl::T({{"align", "cm"}, {"minh", (valid ? 0.17 : 0.13) * kh}, {"minw", (valid ? 0.37 : 0.13) * kw},
                                                    {"colour", w > 0 ? get_stake_col(i) : ui_col("TRANSPARENT_LIGHT")}, {"r", 0.1}}),
                                      new_table())})));
-        if (i > 1) stake_col->push(node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.1}, {"minw", 0.04}}), new_table()));
+        if (i > 1) stake_col->push(node(UIT_R, vl::T({{"align", "cm"}, {"minh", 0.1 * kh}, {"minw", 0.04}}), new_table()));
     }
     return TableRef(node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}}), stake_col).table());
 }
