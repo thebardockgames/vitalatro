@@ -489,7 +489,7 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
     // (layout variants, not in the run info tab: 2 XL texts; 3 the boss's effect in a large box;
     // 4 compact columns, the details in a panel beside them, see create_UIBox_blind_select)
     const int uv = run_info ? 1 : G.ui_variant("blind_select");
-    const double vk = uv == 2 ? 1.45 : G.vita_menus() ? 1.25 : 1, vw = G.vita_menus() ? 1.15 : 1;
+    const double vk = uv == 2 ? 1.45 : G.vita_menus() ? 1.25 : 1, vw = G.vita_menus() ? 1.1 : 1;
     const bool boss = std::string_view(type ? type : "Small") == "Boss";
     if (!gv("blind_on_deck").truthy()) G.GAME->set("blind_on_deck", "Small");
     Table *rr = gv("round_resets").table();
@@ -604,7 +604,7 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
         // (B: a little smaller and wider lines, so the boss's description takes 3 lines and the three
         // columns are as tall as each other)
         const double dk = uv == 2 ? 1.3 : vk;
-        for (const std::string &l : wrap_words(all, uv == 2 ? 19 : 22)) {
+        for (const std::string &l : wrap_words(all, uv == 2 ? 18 : 22)) {
             TableRef row = new_table();
             if (first)
                 row->push(node(UIT_T, vl::T({{"id", fld(cfg, "key")}, {"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", 0.32 * dk},
@@ -796,7 +796,9 @@ TableRef create_UIBox_blind_select() {
         row->push(node(UIT_O, vl::T({{"align", "cm"}, {"object", obj(opt)}})));
     }
     return TableRef(node(UIT_ROOT, vl::T({{"align", "tm"}, {"minw", width}, {"r", 0.15}, {"colour", col("CLEAR")}}),
-                         A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.5}}), row)}))
+                         // (Vita menus: less space between the columns and around them, so that the
+                         // three, wider than the original's, leave a margin to the HUD)
+                         A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", G.vita_menus() ? 0.2 : 0.5}}), row)}))
                         .table());
 }
 
