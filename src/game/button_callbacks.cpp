@@ -750,6 +750,16 @@ void import_pc_save(UIElement *e) {
     G.G_TABLE->set("SAVED_GAME", Value());
     G.DISCOVER_TALLIES = nullptr;
     G.PROGRESS = nullptr;
+    // The tutorial's "completed" flag lives in the PC game's settings (Steam Cloud), not in the profile,
+    // so an imported profile alone left it unset and the first "Play" started the tutorial. A profile
+    // that has played (rounds, wins) or has a run in progress has finished it.
+    {
+        const Value cs = fld(profile, "career_stats");
+        if (has_save || fld(cs, "c_rounds").num() > 0 || fld(cs, "c_wins").num() > 0 || fld(cs, "c_losses").num() > 0) {
+            set_cloud_flag("tutorial_complete");
+            G.save_settings();
+        }
+    }
     play_sound("holo1", 1.5f, 0.6f);
     if (G.focused_profile == (int)G.SETTINGS->get(K("profile")).num()) {
         load_profile_fn();  // reloads the profile, its unlocks and the main menu
