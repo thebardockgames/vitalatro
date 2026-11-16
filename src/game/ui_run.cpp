@@ -501,7 +501,7 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
     SpritePos sp;
     sp.x = (float)fld(pos, "x").num();
     sp.y = (float)fld(pos, "y").num();
-    const float chip = uv == 4 ? 1.0f : uv == 2 ? 1.2f : uv == 3 && boss ? 1.1f : 1.4f;
+    const float chip = uv == 4 ? 1.0f : uv == 2 ? 1.0f : uv == 3 && boss ? 1.1f : 1.4f;
     AnimatedSprite *animation = new AnimatedSprite(0, 0, chip, chip, &G.ANIMATION_ATLAS["blind_chips"], sp);
     DrawStep a, b;
     a.has_shadow_height = true;
@@ -533,7 +533,7 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
             if (bump) cfg->set("bump", true);
             return obj(new DynaText(cfg));
         };
-        const double uk = uv >= 2 ? 1.1 : vk;  // (variants: not as large as the rest, it would not fit)
+        const double uk = uv >= 2 ? 0.85 : vk;  // (variants: not as large as the rest, it would not fit under the boss)
         Value dt1 = up("ph_up_ante_1", col("FILTER"), col("BLACK"), 0.55 * uk, true);
         Value dt2 = up("ph_up_ante_2", col("WHITE"), col("CHANCE"), 0.35 * uk, false);
         Value dt3 = up("ph_up_ante_3", col("WHITE"), col("CHANCE"), 0.35 * uk, false);
@@ -601,12 +601,15 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
         if (text_table->get(2).truthy()) all += " " + text_table->get(2).to_string();
         TableRef lines = new_table();
         bool first = true;
-        for (const std::string &l : wrap_words(all, uv == 2 ? 17 : 22)) {
+        // (B: a little smaller and wider lines, so the boss's description takes 3 lines and the three
+        // columns are as tall as each other)
+        const double dk = uv == 2 ? 1.3 : vk;
+        for (const std::string &l : wrap_words(all, uv == 2 ? 19 : 22)) {
             TableRef row = new_table();
             if (first)
-                row->push(node(UIT_T, vl::T({{"id", fld(cfg, "key")}, {"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", 0.32 * vk},
+                row->push(node(UIT_T, vl::T({{"id", fld(cfg, "key")}, {"ref_table", Value(vl::T({{"val", ""}}))}, {"ref_value", "val"}, {"scale", 0.32 * dk},
                                             {"colour", dis(col("WHITE"))}, {"shadow", !disabled}, {"func", "HUD_blind_debuff_prefix"}})));
-            row->push(text(Value(l), 0.32 * vk, dis(col("WHITE")), !disabled));
+            row->push(text(Value(l), 0.32 * dk, dis(col("WHITE")), !disabled));
             lines->push(node(UIT_R, vl::T({{"align", "cm"}, {"maxw", 2.8 * vw}}), row));
             first = false;
         }
@@ -641,7 +644,8 @@ TableRef create_UIBox_blind_choice(const char *type, bool run_info) {
     if (!run_info) cfg_root->set("minh", 10);
     return TableRef(
         node(UIT_R, cfg_root,
-             A({node(UIT_R, vl::T({{"align", "cm"}, {"colour", Value(mix_colours(col("BLACK"), col("L_BLACK"), 0.5f))}, {"r", 0.1}, {"outline", 1}, {"outline_colour", col("L_BLACK")}}),
+             A({node(UIT_R, vl::T({{"align", "cm"}, {"colour", Value(mix_colours(col("BLACK"), col("L_BLACK"), 0.5f))}, {"r", 0.1}, {"outline", 1}, {"outline_colour", col("L_BLACK")},
+                                   {"minh", uv == 2 ? 3.45 : 0}}),
                      A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.2}}), A({top})),
                         node(UIT_R, vl::T({{"id", "blind_name"}, {"align", "cm"}, {"padding", 0.07}}),
                              A({node(UIT_R, vl::T({{"align", "cm"}, {"r", 0.1}, {"outline", 1}, {"outline_colour", Value(blind_col)}, {"colour", Value(darken(Value(blind_col), 0.3f))},
