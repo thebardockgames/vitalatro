@@ -411,6 +411,14 @@ void run_command(Request *r) {
             out += b;
         });
         finish(r, true, out);
+    } else if (c == "overlay") {
+        // overlay: the overlay menu's panel size in tiles and the zoom it is drawn with
+        UIBox *o = dynamic_cast<UIBox *>(G.OVERLAY_MENU.get());
+        Node *panel = o && o->UIRoot && o->UIRoot->children.count() ? o->UIRoot->children.at(0) : nullptr;
+        char b[160];
+        if (!panel) return finish(r, true, "none");
+        std::snprintf(b, sizeof b, "panel %.2f x %.2f tiles, zoom %.3f (%s)", panel->T->w, panel->T->h, G.overlay_zoom.s, G.overlay_zoom.on ? "on" : "off");
+        finish(r, true, b);
     } else if (c == "touchstate") {
         // touchstate: the controller's touch/tap state (why a tap did or did not reach a card)
         Controller &C = *G.CONTROLLER;

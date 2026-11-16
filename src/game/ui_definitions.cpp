@@ -2755,8 +2755,10 @@ TableRef profile_option(int _profile) {
                    A({(all_unlocked && !G.F_NO_ACHIEVEMENTS)
                           ? node(UIT_T, vl::T({{"text", localize("k_achievements_disabled")}, {"scale", 0.3}, {"colour", ui_col("TEXT_LIGHT")}}))
                           : Value()}));
+    // (a profile with data is taller than an empty one: the empty ones get the same height, so that the
+    // menu, drawn zoomed to fill the screen, does not change its size from one tab to the next)
     return TableRef(
-        node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}}),
+        node(UIT_ROOT, vl::T({{"align", "cm"}, {"colour", col("CLEAR")}, {"minh", 6.25}}),
              A({node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}, {"minh", 0.8}}), A({name_row})),
                 node(UIT_R, vl::T({{"align", "cm"}, {"padding", 0.1}}),
                      A({node(UIT_C, vl::T({{"align", "cm"}, {"minw", 6}}), A({progress_col})),
